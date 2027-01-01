@@ -15,7 +15,8 @@ const setUp = db => (ready ??= db.batch([
   db.prepare("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, lname TEXT NOT NULL UNIQUE, code_hash TEXT NOT NULL UNIQUE, widget TEXT NOT NULL UNIQUE, show INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL)"),
   db.prepare("CREATE TABLE IF NOT EXISTS progress (user TEXT NOT NULL, month TEXT NOT NULL, bits TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, books INTEGER NOT NULL DEFAULT 0, log TEXT NOT NULL DEFAULT '{}', reached INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, month))"),
   db.prepare("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
-]).catch(e => { ready = undefined; throw e; }));
+]).then(() => db.prepare("ALTER TABLE progress ADD COLUMN last INTEGER NOT NULL DEFAULT -1").run() // came later: the chapter marked last, for Up next
+  .catch(e => { if (!/duplicate column/i.test(String(e))) throw e; })).catch(e => { ready = undefined; throw e; }));
 
 const LETTERS = "ABCDEFGHJKMNPQRSTVWXYZ0123456789"; // 32, with no I, L, O, U
 const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => LETTERS[b & 31]).join("");
@@ -37,14 +38,18 @@ const cookie = (code, age) => `reader=${code}; Path=/; HttpOnly; Secure; SameSit
 const codeFrom = req => (req.headers.get("Cookie") ?? "").match(/(?:^|;\s*)reader=([A-Z0-9]{20})(?:;|$)/)?.[1];
 const userOf = async (req, db) => { const code = codeFrom(req); return code ? db.prepare("SELECT * FROM users WHERE code_hash = ?").bind(await hash(code)).first() : null; };
 
+const LENGTHS = [1, 3, 6, 12]; // months in a plan. "month" is the one that it starts in, and progress is kept by that
+const lengthOf = meta => (LENGTHS.includes(+meta.length) ? +meta.length : 1);
+const nextOf = (bits, last) => { const on = bits.indexOf("0", Math.max(0, last)); return on < 0 ? bits.indexOf("0") : on; }; // goes on from the last chapter read, then back to what was left out
+
 const json = (data, headers = {}, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
 
 const EMPTY = "0".repeat(ALL);
-const progressOf = async (db, user, month) => (await db.prepare("SELECT * FROM progress WHERE user = ? AND month = ?").bind(user, month).first()) ?? { bits: EMPTY, n: 0, books: 0, log: "{}", rev: 0 };
+const progressOf = async (db, user, month) => (await db.prepare("SELECT * FROM progress WHERE user = ? AND month = ?").bind(user, month).first()) ?? { bits: EMPTY, n: 0, books: 0, log: "{}", rev: 0, last: -1 };
 
 const meFor = async (db, u, meta) => {
   const p = await progressOf(db, u.id, meta.month);
-  return { id: u.id, name: u.name, show: !!u.show, owner: meta.owner === u.id, month: meta.month, invite: meta.invite, widget: u.widget, bits: p.bits, log: JSON.parse(p.log) };
+  return { id: u.id, name: u.name, show: !!u.show, owner: meta.owner === u.id, month: meta.month, length: lengthOf(meta), invite: meta.invite, widget: u.widget, bits: p.bits, last: p.last, log: JSON.parse(p.log) };
 };
 
 const POSTS = {
@@ -79,11 +84,11 @@ const POSTS = {
       let up = 0, down = 0;
       for (const i of add) if (bits[i] === "0") { bits[i] = "1"; up++; }
       for (const i of remove) if (bits[i] === "1") { bits[i] = "0"; down++; }
-      if (!up && !down) return json({ bits: p.bits, log });
+      if (!up && !down) return json({ bits: p.bits, log, last: p.last });
       if (!body.before) log[body.day] = Math.max(0, (log[body.day] ?? 0) + up - down); // "before": read earlier, no part of today's count
-      const s = bits.join(""), done = await db.prepare("UPDATE progress SET bits = ?, n = ?, books = ?, log = ?, reached = CASE WHEN ? THEN ? ELSE reached END, rev = rev + 1 WHERE user = ? AND month = ? AND rev = ?")
-        .bind(s, p.n + up - down, booksIn(s), JSON.stringify(log), up ? 1 : 0, Date.now(), u.id, body.month, p.rev).run();
-      if (done.meta.changes) return json({ bits: s, log });
+      const s = bits.join(""), last = up ? add[add.length - 1] : p.last, done = await db.prepare("UPDATE progress SET bits = ?, n = ?, books = ?, log = ?, reached = CASE WHEN ? THEN ? ELSE reached END, last = ?, rev = rev + 1 WHERE user = ? AND month = ? AND rev = ?")
+        .bind(s, p.n + up - down, booksIn(s), JSON.stringify(log), up ? 1 : 0, Date.now(), last, u.id, body.month, p.rev).run();
+      if (done.meta.changes) return json({ bits: s, log, last });
     }
     throw new Fail(503, "Busy. Trying again shortly.");
   },
@@ -97,6 +102,7 @@ const POSTS = {
     const u = await need(), meta = await metaOf(db);
     if (meta.owner !== u.id) throw new Fail(403, "Only the person who started the group can change this.");
     if (body.month !== undefined) { if (!isMonth(body.month)) throw new Fail(400, "Pick a month."); await setMeta(db, "month", body.month).run(); }
+    if (body.length !== undefined) { if (!LENGTHS.includes(body.length)) throw new Fail(400, "Pick a plan length."); await setMeta(db, "length", String(body.length)).run(); }
     if (body.newInvite === true) await setMeta(db, "invite", random(10)).run();
     if (typeof body.remove === "string" && body.remove !== u.id) await db.batch([db.prepare("DELETE FROM progress WHERE user = ?").bind(body.remove), db.prepare("DELETE FROM users WHERE id = ?").bind(body.remove)]);
     return json(await meFor(db, u, await metaOf(db)));
@@ -114,9 +120,9 @@ const GETS = {
   async me({ db, need }) { return json(await meFor(db, await need(), await metaOf(db))); },
   async code({ req, need }) { await need(); return json({ code: codeFrom(req).match(/.{5}/g).join("-") }); },
   async board({ db, need }) {
-    const u = await need(), { month } = await metaOf(db);
+    const u = await need(), meta = await metaOf(db), { month } = meta;
     const { results } = await db.prepare("SELECT u.id, u.name, COALESCE(p.n, 0) AS n, COALESCE(p.books, 0) AS books FROM users u LEFT JOIN progress p ON p.user = u.id AND p.month = ? WHERE u.show = 1 ORDER BY n DESC, COALESCE(p.reached, 0), u.made").bind(month).all();
-    return json({ month, people: results.map(r => ({ id: r.id, name: r.name, n: r.n, books: r.books, me: r.id === u.id })) });
+    return json({ month, length: lengthOf(meta), people: results.map(r => ({ id: r.id, name: r.name, n: r.n, books: r.books, me: r.id === u.id })) });
   },
   async people({ db, need }) {
     const u = await need(), { owner } = await metaOf(db);
@@ -156,8 +162,8 @@ const route = async (req, env) => {
   if (widget && req.method === "GET") { // counts only, for the Home screen widget. It can change nothing
     const u = await db.prepare("SELECT id FROM users WHERE widget = ?").bind(widget[1]).first();
     if (!u) throw new Fail(404, "Not found");
-    const { month } = await metaOf(db), p = await progressOf(db, u.id, month), next = p.bits.indexOf("0");
-    return json({ month, chapters: p.n, books: p.books, next: next < 0 ? null : next, log: JSON.parse(p.log) });
+    const meta = await metaOf(db), { month } = meta, p = await progressOf(db, u.id, month), next = nextOf(p.bits, p.last);
+    return json({ month, length: lengthOf(meta), chapters: p.n, books: p.books, next: next < 0 ? null : next, log: Object.fromEntries(Object.entries(JSON.parse(p.log)).sort().slice(-7)) });
   }
   const need = async () => { const u = await userOf(req, db); if (!u) throw new Fail(401, "Sign in again to go on."); return u; };
   if (req.method === "GET" && Object.hasOwn(GETS, api?.[1])) return GETS[api[1]]({ req, db, need });

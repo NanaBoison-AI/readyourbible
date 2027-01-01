@@ -80,6 +80,7 @@ details.glass.fold form { margin-top: 10px; }
 .hero strong { display: block; font-size: clamp(38px, 12.5vw, 56px); line-height: 1; font-weight: 700; letter-spacing: -.035em; margin: 0 0 20px; text-wrap: balance; }
 .hero .button { min-height: 56px; font-size: 18px; }
 .today { margin-top: 16px; font-weight: 600; display: grid; gap: 8px; font-variant-numeric: tabular-nums; }
+.skipped { display: inline-flex; align-items: center; min-height: 44px; margin: 6px 0 -12px; font-weight: 600; text-underline-offset: 3px; }
 .small-hero { margin-bottom: 12px; } .small-hero strong { font-size: 28px; margin-bottom: 8px; }
 .sums { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
 .sums .glass { margin: 0; padding: 16px; }

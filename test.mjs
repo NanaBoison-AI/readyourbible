@@ -41,5 +41,25 @@ r = await post("mark", { ...M, add: Array.from({ length: 1189 }, (_, i) => i) },
 const inv = (await post("group", { newInvite: true }, a.code)).d.invite; ok("new invite", inv !== a.d.invite && (await post("join", { name: "Yaw", invite: a.d.invite })).s === 403);
 await post("group", { remove: c.d.id }, a.code); ok("removed", (await get("me", c.code)).s === 401);
 await post("leave", {}, a.code); ok("owner leaves, next one takes over", (await get("me", a.code)).s === 401 && (await get("me", b.code)).d.owner);
+const k = b.code, put = (add, more) => post("mark", { ...M, add, ...more }, k), link = async () => (await call("/w/" + b.d.widget)).d; // Up next and the plan length. Kofi has read 0-51 and 60-63
+r = await put([929]); ok("last chapter read", r.d.last === 929 && (await link()).next === 930);
+r = await put(undefined, { remove: [929] }); ok("taken back: that chapter is next", (await link()).next === 929);
+await put([1188]); ok("after Revelation: back to what was left out", (await link()).next === 52);
+await put([51]); ok("marked already: nothing moves", (await get("me", k)).d.last === 1188);
+ok("plan of 1 month at first", (await get("me", k)).d.length === 1 && (await link()).length === 1);
+const before = (await get("me", k)).d.bits; r = await post("group", { length: 12 }, k); ok("a year, same reading", r.d.length === 12 && r.d.bits === before && r.d.month === "2027-01" && (await link()).length === 12 && (await get("board", k)).d.length === 12);
+ok("no other lengths", (await post("group", { length: 2 }, k)).s === 400);
+// A database from before Up next existed is upgraded with its reading kept
+const old = new Miniflare({ modules: true, script: readFileSync("worker.js", "utf8"), d1Databases: ["DB"], compatibilityDate: "2026-01-01" }), od = await old.getD1Database("DB"), code2 = "A".repeat(20);
+const hash2 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code2)))].map(x => x.toString(16).padStart(2, "0")).join("");
+await od.exec("CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, lname TEXT NOT NULL UNIQUE, code_hash TEXT NOT NULL UNIQUE, widget TEXT NOT NULL UNIQUE, show INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL)");
+await od.exec("CREATE TABLE progress (user TEXT NOT NULL, month TEXT NOT NULL, bits TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, books INTEGER NOT NULL DEFAULT 0, log TEXT NOT NULL DEFAULT '{}', reached INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, month))");
+await od.exec("CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+await od.exec(`INSERT INTO users VALUES ('u1','Nana','nana','${hash2}','${"W".repeat(24)}',1,1)`);
+await od.exec(`INSERT INTO progress VALUES ('u1','2027-01','${"111" + "0".repeat(1186)}',3,0,'{"2027-01-01":3}',5,2)`);
+await od.exec("INSERT INTO meta VALUES ('owner','u1'),('invite','ABC'),('month','2027-01')");
+const o = await (await old.dispatchFetch(O + "/api/me", { headers: { Cookie: "reader=" + code2 } })).json(); ok("old database upgraded", o.bits.startsWith("1110") && o.last === -1 && o.length === 1 && o.owner);
+const om = await (await old.dispatchFetch(O + "/api/mark", { method: "POST", headers: { Cookie: "reader=" + code2, Origin: O, "Content-Type": "application/json" }, body: JSON.stringify({ ...M, day, add: [3] }) })).json(); ok("and goes on", om.last === 3 && om.bits.startsWith("11110"));
+await old.dispose();
 console.log(n + " checks passed");
 await mf.dispose();

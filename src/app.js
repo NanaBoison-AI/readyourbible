@@ -47,21 +47,25 @@ const api = async (path, body) => {
 const pad = n => String(n).padStart(2, "0");
 const today = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
 const dayNo = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d ?? 1) / 86400000; };
-const daysIn = m => { const [y, n] = m.split("-").map(Number); return new Date(Date.UTC(y, n, 0)).getUTCDate(); };
 const monthName = (m, year) => new Intl.DateTimeFormat("en", { month: "long", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }).format(new Date(m + "-01T00:00Z"));
 const share = (n, all) => (n <= 0 ? 0 : n >= all ? 100 : Math.min(99, Math.max(1, Math.round(n / all * 100))));
 const count = (n, one) => n + " " + one + (n === 1 ? "" : "s");
 
 const isRead = i => me.bits[i] === "1";
 const readIn = b => { let n = 0; for (let i = b.from; i < b.from + b.size; i++) if (isRead(i)) n++; return n; };
+const LENGTHS = { 1: "1 month", 3: "3 months", 6: "6 months", 12: "1 year" };
+const nextOf = (bits, last) => { const on = bits.indexOf("0", Math.max(0, last)); return on < 0 ? bits.indexOf("0") : on; }; // goes on from the last chapter read, then back to what was left out
+const addMonths = (m, n) => { const [y, k] = m.split("-").map(Number); return new Date(Date.UTC(y, k - 1 + n, 1)).toISOString().slice(0, 7); };
+const planName = () => { const len = me.length ?? 1, end = addMonths(me.month, len - 1), short = m => monthName(m).slice(0, 3); // "January 2027", "Jan to Mar 2027", "Jul 2027 to Jun 2028"
+  return len === 1 ? monthName(me.month, true) : short(me.month) + (me.month.slice(0, 4) === end.slice(0, 4) ? "" : " " + me.month.slice(0, 4)) + " to " + short(end) + " " + end.slice(0, 4); };
 const facts = () => {
-  const n = [...me.bits].filter(x => x === "1").length, books = BOOKS.filter(b => readIn(b) === b.size).length, next = me.bits.indexOf("0"), t = me.log[today()] ?? 0;
-  const day = dayNo(today()) - dayNo(me.month) + 1, days = daysIn(me.month);
+  const n = [...me.bits].filter(x => x === "1").length, books = BOOKS.filter(b => readIn(b) === b.size).length, next = nextOf(me.bits, me.last ?? -1), t = me.log[today()] ?? 0;
+  const len = me.length ?? 1, first = dayNo(me.month), days = dayNo(addMonths(me.month, len)) - first, day = dayNo(today()) - first + 1;
   const goal = Math.ceil((ALL - Math.max(0, n - t)) / (day < 1 ? days : Math.max(1, days - day + 1)));
   const name = monthName(me.month);
-  const chip = n >= ALL ? "Finished" : day < 1 ? "Starts " + (day === 0 ? "tomorrow" : "in " + (1 - day) + " days") : day > days ? name + " is over" : name + ", day " + day + " of " + days;
+  const chip = n >= ALL ? "Finished" : day < 1 ? "Starts " + (day === 0 ? "tomorrow" : "in " + (1 - day) + " days") : day > days ? (len === 1 ? name + " is over" : "Plan is over") : (len === 1 ? name + ", day " : "Day ") + day + " of " + days;
   const pace = day < 1 ? "The plan is " + goal + " chapters a day" : day > days ? count(ALL - n, "chapter") + " left" : t + " of " + goal + " chapters today";
-  return { n, books, next, t, chip, pace, goal: day < 1 || day > days ? 0 : goal };
+  return { n, books, next, skipped: me.bits.indexOf("0"), t, chip, pace, goal: day < 1 || day > days ? 0 : goal };
 };
 
 // Marks go to the phone first and to the server when there is a connection
@@ -71,6 +75,7 @@ const applyMark = m => {
   for (const i of m.add ?? []) if (bits[i] === "0") { bits[i] = "1"; d++; }
   for (const i of m.remove ?? []) if (bits[i] === "1") { bits[i] = "0"; d--; }
   me.bits = bits.join("");
+  if (d > 0) me.last = m.add[m.add.length - 1];
   if (!m.before && d) me.log[m.day] = Math.max(0, (me.log[m.day] ?? 0) + d);
 };
 const mark = m => { m = { month: me.month, day: today(), ...m }; applyMark(m); queue.push(m); keep(); send(); };
@@ -86,7 +91,7 @@ const send = async () => {
       catch (e) { if (e.status === 400 || e.status === 413) toast(e.message); else throw e; } // a mark that the server will never take does not block the rest
       if (mine !== session) break;
       const sent = queue.shift();
-      if (r && me && sent.month === me.month) { me.bits = r.bits; me.log = r.log; queue.forEach(applyMark); }
+      if (r && me && sent.month === me.month) { me.bits = r.bits; me.log = r.log; me.last = r.last; queue.forEach(applyMark); }
       keep();
     }
   } catch { /* goes out with the next try */ } finally { sending = false; }
@@ -97,7 +102,7 @@ const refresh = async () => {
   const mine = session;
   const fresh = await api("me").catch(() => null);
   if (!fresh || mine !== session) return;
-  const same = fresh.bits === me.bits && fresh.month === me.month && fresh.show === me.show && fresh.name === me.name;
+  const same = fresh.bits === me.bits && fresh.month === me.month && fresh.length === me.length && fresh.last === me.last && fresh.show === me.show && fresh.name === me.name;
   me = fresh; queue.forEach(applyMark); keep();
   if (!same && !location.hash.startsWith("#/read") && !["INPUT", "SELECT"].includes(document.activeElement?.tagName)) draw(false);
 };
@@ -161,7 +166,8 @@ const Home = () => {
     h("section", { className: "hero" },
       h("p", {}, f.next < 0 ? "You have read the whole Bible" : "Up next"), h("strong", {}, f.next < 0 ? "Finished" : refOf(f.next)),
       f.next >= 0 && h("a", { className: "button dark wide", href: linkOf(f.next) }, "Read now"),
-      f.next >= 0 && h("div", { className: "today" }, h("span", {}, f.pace), f.goal ? bar(f.t, f.goal) : null)),
+      f.next >= 0 && h("div", { className: "today" }, h("span", {}, f.pace), f.goal ? bar(Math.min(f.t, f.goal), f.goal) : null),
+      f.skipped < f.next && f.skipped >= 0 && h("a", { className: "skipped", href: linkOf(f.skipped) }, "Go back to " + refOf(f.skipped))),
     h("section", { className: "sums" }, sum("Chapters", f.n, ALL, "#f4ce23"), sum("Books", f.books, 66, "#a5ddfe")),
     PARTS.map(([name, a, z, color]) => { const books = BOOKS.slice(a, z), size = books.reduce((s, b) => s + b.size, 0), r = books.reduce((s, b) => s + readIn(b), 0);
       return h("details", { className: "glass fold part", c: color, open: openPart ? openPart === name : here && here.i >= a && here.i < z, ontoggle: e => { if (e.target.open) { document.querySelectorAll(".part[open]").forEach(x => { if (x !== e.target) x.open = false; }); } } },
@@ -213,7 +219,7 @@ const Chapter = async (bi, c) => {
 const inviteLink = () => location.origin + "/?join=" + me.invite;
 const copy = async (text, said) => { try { await navigator.clipboard.writeText(text); toast(said); return true; } catch { prompt("Copy this:", text); return false; } };
 const invite = async () => {
-  const data = { title: "Read Your Bible", text: "Join me on Read Your Bible. We are reading the whole Bible in " + monthName(me.month) + ".", url: inviteLink() };
+  const data = { title: "Read Your Bible", text: "Join me on Read Your Bible. We are reading the whole Bible in " + ({ 3: "3 months", 6: "6 months", 12: "a year" }[me.length] ?? monthName(me.month)) + ".", url: inviteLink() };
   if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e.name === "AbortError") return; } }
   await copy(inviteLink(), "Invite link copied");
 };
@@ -227,7 +233,7 @@ const Board = async () => {
   const here = location.hash, people = h("div", {}, h("p", { className: "soft" }, "Loading"));
   const offer = me.show ? null : h("section", { className: "hero small-hero" }, h("strong", {}, "You're not on the board"), h("p", {}, "Join, and everyone in the group sees your name and how far you are."),
     h("button", { className: "dark wide", onclick: async e => { e.target.disabled = true; try { await setShow(true); if (location.hash === here) Board(); } catch (x) { toast(x.message); e.target.disabled = false; } } }, "Show me on the board"));
-  show(h("header", { className: "hello" }, h("h1", {}, "Rank board"), h("span", { className: "chip" }, monthName(me.month, true))), offer, people,
+  show(h("header", { className: "hello" }, h("h1", {}, "Rank board"), h("span", { className: "chip" }, planName())), offer, people,
     h("button", { className: "wide", style: "margin-top:16px", onclick: invite }, ico("share", 20), "Invite friends"));
   try {
     await send();
@@ -304,13 +310,17 @@ const Group = (act, fold) => {
   const people = h("ul", { className: "people" }), now = today().slice(0, 7), list = new Set([me.month]);
   for (let k = 0; k < 13; k++) { const [y, m] = now.split("-").map(Number); list.add(new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 7)); }
   const months = h("select", { id: "month", onchange: async e => { const v = e.target.value; try {
-    if (!confirm("Move everyone to " + monthName(v, true) + "? Each month has its own count. This month's reading is kept, and comes back if you switch back.")) { e.target.value = me.month; return; }
-    await send(); me = await api("group", { month: v }); queue.forEach(applyMark); keep(); toast("The group now reads in " + monthName(v)); } catch (x) { e.target.value = me.month; toast(x.message); } } },
+    if (!confirm("Move everyone to " + monthName(v, true) + "? Everyone starts again from 0 there. The reading so far is kept, and comes back if you switch back.")) { e.target.value = me.month; return; }
+    await send(); me = await api("group", { month: v }); queue.forEach(applyMark); keep(); say(); toast("The plan now starts in " + monthName(v)); } catch (x) { e.target.value = me.month; toast(x.message); } } },
     [...list].sort().map(m => h("option", { value: m, selected: m === me.month }, monthName(m, true))));
+  const pace = h("p", { className: "soft small", style: "margin-top:8px" }), say = () => { const f = facts(); pace.textContent = f.goal ? "You have " + count(ALL - f.n, "chapter") + " left, about " + f.goal + " a day." : f.pace + "."; };
+  const lengths = h("select", { id: "length", onchange: async e => { const v = +e.target.value; try { await send(); me = await api("group", { length: v }); queue.forEach(applyMark); keep(); say(); toast("The plan is now " + LENGTHS[v]); } catch (x) { e.target.value = me.length ?? 1; toast(x.message); } } },
+    Object.entries(LENGTHS).map(([v, name]) => h("option", { value: v, selected: +v === (me.length ?? 1) }, name)));
+  say();
   const load = async () => { try { const r = await api("people"); people.replaceChildren(...(r.people.length ? r.people.map(p => h("li", {}, face(p.name, faceOf(p)), h("span", { className: "grow" }, p.name), act("Remove", async () => { if (confirm("Remove " + p.name + " and their progress? This can't be undone.")) { await api("group", { remove: p.id }); load(); } }, "danger"))) : [h("li", { className: "soft" }, "No friends have joined yet.")])); } catch { people.replaceChildren(h("li", { className: "soft" }, "Connect to see who has joined.")); } };
   load();
   return fold("group", "Manage your group", h("p", { className: "soft" }, "You started this group, so only you see this."),
-    h("label", { htmlFor: "month" }, "Month"), months, h("label", {}, "Members"), people,
+    h("label", { htmlFor: "length" }, "Plan length"), lengths, pace, h("label", { htmlFor: "month" }, "Starts in"), months, h("label", {}, "Members"), people,
     act("Make a new invite link", async () => { if (confirm("The old invite link will stop working. Friends who have joined stay.")) { me = await api("group", { newInvite: true }); queue.forEach(applyMark); keep(); toast("New invite link ready"); } }, "wide"));
 };
 

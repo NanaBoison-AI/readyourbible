@@ -9,9 +9,13 @@ final class Store {
     Store(Context c) { p = c.getSharedPreferences("widget", Context.MODE_PRIVATE); }
     String key() { return p.getString("key", ""); }
     String counts() { return p.getString("counts", ""); }
+    /** How old the counts are. */
+    long hours() { long at = p.getLong("at", 0); return at == 0 ? 0 : Math.max(0, (System.currentTimeMillis() - at) / 3600000); }
     /** True when something changed. */
     boolean save(String key, String counts) {
-        if (key.equals(key()) && counts.equals(counts())) return false;
+        boolean old = hours() >= 3; // the widget said so
+        p.edit().putLong("at", System.currentTimeMillis()).apply();
+        if (key.equals(key()) && counts.equals(counts())) return old;
         p.edit().putString("key", key).putString("counts", counts).apply();
         return true;
     }

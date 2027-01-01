@@ -6,6 +6,7 @@ import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
+import android.os.Build;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,7 +19,9 @@ import org.json.JSONObject;
 public final class Refresh extends JobService {
     private static final int NOW = 1, OFTEN = 2;
 
-    static void now(Context c) { jobs(c).schedule(job(c, NOW).build()); }
+    static void now(Context c) { // at once on Android 12 and later, unless the phone has had enough of those
+        if (Build.VERSION.SDK_INT < 31 || jobs(c).schedule(job(c, NOW).setExpedited(true).build()) != JobScheduler.RESULT_SUCCESS) jobs(c).schedule(job(c, NOW).build());
+    }
     static void often(Context c) { if (jobs(c).getPendingJob(OFTEN) == null) jobs(c).schedule(job(c, OFTEN).setPeriodic(30 * 60 * 1000).setPersisted(true).build()); }
     static void stop(Context c) { jobs(c).cancel(NOW); jobs(c).cancel(OFTEN); }
     private static JobScheduler jobs(Context c) { return c.getSystemService(JobScheduler.class); }
@@ -31,7 +34,7 @@ public final class Refresh extends JobService {
         new Thread(() -> {
             try {
                 String got = fetch(getString(R.string.site) + "/w/" + key);
-                if (got != null) Reading.of(new JSONObject(got), LocalDate.now()); // never save an answer that can't be drawn
+                if (got != null) new Reading(new JSONObject(got), LocalDate.now(), 0); // never save an answer that can't be drawn
                 if (store.key().equals(key) && store.counts().equals(had)) store.save(got == null ? "" : key, got == null ? "" : got); // unless the app brought something newer meanwhile
             } catch (Exception e) { /* keeps the last counts, and tries again next time */ }
             Widget.drawAll(this);

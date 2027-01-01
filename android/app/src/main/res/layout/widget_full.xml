@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_back" android:orientation="vertical" android:clipToOutline="true" xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedAttribute">
+    <LinearLayout android:id="@+id/head" android:layout_width="match_parent" android:layout_height="56dp" android:paddingTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/head_text" android:layout_width="0dp" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#ffffff" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_weight="1" />
+        <TextView android:id="@+id/head_pace" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/soft" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+        <FrameLayout android:id="@+id/head_refresh" android:contentDescription="Refresh" android:layout_width="44dp" android:layout_height="match_parent">
+            <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="end|center_vertical" android:duplicateParentState="true" android:background="@drawable/widget_ring" android:padding="6dp" android:src="@drawable/widget_refresh" android:importantForAccessibility="no" />
+        </FrameLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/bands" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" />
+    <LinearLayout android:id="@+id/next" android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:id="@+id/next_icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="8dp" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/next_ref" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#ffffff" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/next_pace" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/soft" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="4dp" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/plan" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+    <LinearLayout android:id="@+id/foot" android:layout_width="match_parent" android:layout_height="60dp" android:paddingHorizontal="20dp" android:paddingBottom="4dp" android:orientation="horizontal">
+        <FrameLayout android:id="@+id/read" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <TextView android:id="@+id/read_text" android:layout_width="match_parent" android:layout_height="40dp" android:layout_gravity="center_vertical" android:duplicateParentState="true" android:background="@drawable/widget_button" android:gravity="center" android:paddingHorizontal="6dp" android:textSize="15sp" android:textColor="@color/black" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/refresh" android:contentDescription="Refresh" android:layout_width="48dp" android:layout_height="match_parent">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="end|center_vertical" android:duplicateParentState="true" android:background="@drawable/widget_ring" android:padding="10dp" android:src="@drawable/widget_refresh" android:importantForAccessibility="no" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

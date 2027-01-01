@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_back" android:orientation="vertical" android:clipToOutline="true" xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedAttribute">
+    <LinearLayout android:id="@+id/band" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@drawable/widget_top" android:paddingHorizontal="20dp" android:paddingTop="16dp" android:orientation="vertical">
+        <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/black" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="Read Your Bible" />
+        <TextView android:id="@+id/value" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="20sp" android:textColor="@color/black" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="3" android:ellipsize="end" android:text="Open the app to start" android:layout_marginTop="4dp" />
+        <ImageView android:id="@+id/picture" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:padding="24dp" android:src="@drawable/widget_book" android:tint="@color/black" android:importantForAccessibility="no" android:visibility="gone" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/foot" android:layout_width="match_parent" android:layout_height="60dp" android:paddingHorizontal="20dp" android:paddingBottom="4dp" android:orientation="horizontal">
+        <FrameLayout android:id="@+id/read" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <TextView android:id="@+id/read_text" android:layout_width="match_parent" android:layout_height="40dp" android:layout_gravity="center_vertical" android:duplicateParentState="true" android:background="@drawable/widget_button" android:gravity="center" android:paddingHorizontal="6dp" android:textSize="15sp" android:textColor="@color/black" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:text="Open app" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

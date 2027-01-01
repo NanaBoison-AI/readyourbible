@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_name">Reading progress</string>
-    <string name="widget_about">What\'s up next, and how many chapters you have read today</string>
+    <string name="widget_about">Chapters and books read and left, and what\'s up next</string>
     <color name="black">#121214</color>
+    <color name="white">#ffffff</color>
     <color name="sun">#f4ce23</color>
-    <color name="soft">#c6c6cc</color>
+    <color name="soft">#bdbdbe</color>
+    <color name="band">#363637</color>
+    <color name="soft_on_band">#c7c7c7</color>
+    <color name="track_on_sun">#c4a212</color>
+    <color name="track_on_band">#5c5c5e</color>
+    <dimen name="corner">24dp</dimen>
     <style name="App" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/black</item>
         <item name="android:colorAccent">@color/sun</item>

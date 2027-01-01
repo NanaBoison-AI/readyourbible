@@ -7,7 +7,8 @@ The website in an Android app, with a Home screen widget. Website changes reach 
 - `MainActivity` shows the live site in a WebView. It adds the share sheet, the back button, a "No connection" screen, and opens invite and widget links. Other sites open in the browser.
 - On each screen change it reads `me`, which the web app saves in `localStorage`, and keeps only the widget key and the counts in `Store`. So the widget changes at once, even offline. The sign-in code is never copied.
 - `Refresh` asks `/w/<key>` for new counts about every 30 minutes, for chapters that were read on another device.
-- `Widget` draws two layouts, small (under 220 dp wide) and wide. `Reading` works out the words and numbers.
+- `Widget` draws the widget and `Reading` works out its words and numbers. The design is the owner's first widget, which was made in Claude: chapters on a yellow band and books on a grey one, read and left, by count and percent.
+- Sizes: small, wide (from 250 dp wide), tall (from 280 dp high) and large (both). Larger ones add the plan, what's up next and, from 460 dp high, how many chapters are due by each week. A wide widget of one row has a flat layout. `layout/widget_preview.xml` is the sample picture in the phone's list of widgets, so change it along with the design.
 
 It depends on these parts of the website: `/w/<key>`, `/#/read/<book>/<chapter>`, and `me` with `widget`, `month`, `length`, `bits`, `last` and `log`. Apps that people have already installed rely on them, so only add to them.
 

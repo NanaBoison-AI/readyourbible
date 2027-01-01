@@ -1,7 +1,7 @@
 # Read Your Bible
 Track your bible reading progress
 
-Read the King James Version and follow your progress, with friends and an opt-in rank board. One Cloudflare Worker and one D1 database.
+Read the King James Version and follow your progress, alone or in groups that each have a rank board. One Cloudflare Worker and one D1 database.
 
 ## Put it online from a browser
 
@@ -9,7 +9,7 @@ Read the King James Version and follow your progress, with friends and an opt-in
 2. Open Edit code, replace everything with the contents of `worker.js`, and deploy.
 3. On the D1 SQL database page, create a database. Any name will do. Leave it empty: the app makes its own tables.
 4. In your Worker, open Bindings, add a D1 database binding with the variable name `DB`, pick that database and save.
-5. Open the Worker's address and enter your name straight away. The first person to join runs the group.
+5. Open the Worker's address and enter your name.
 
 ## Or from a computer
 
@@ -17,9 +17,10 @@ Clone this repo, open a terminal in it, then run `npm install` and `npm run depl
 
 ## Good to know
 
-- Friends join with the invite link from the app. Without it, nobody can sign up.
-- Everyone starts off the rank board and chooses whether to join it.
-- A plan starts in a month and lasts 1, 3, 6 or 12 months. Changing the length keeps everyone's reading. Each start month has its own count.
+- Anyone can sign up and read. No invite is needed.
+- Anyone can create a group and share its invite link. New and existing readers can both join with it, and a person can be in up to 20 groups.
+- Each group has its own rank board with everyone in it. Only members can see it.
+- Each person has their own plan. It starts in a month and lasts 1, 3, 6 or 12 months. Changing the length keeps the reading. Each start month has its own count.
 - There are no passwords or emails. Each person has a sign-in code under You. A lost code can't be recovered.
 - The Bible text comes from github.com/aruljohn/Bible-kjv through the jsDelivr CDN, fixed to one version.
 - To change the app, edit the files in `src`, then run `npm run build` and commit the new `worker.js` too. To test: `npm install`, then `npm test`.

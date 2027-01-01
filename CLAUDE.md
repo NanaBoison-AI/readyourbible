@@ -1,6 +1,6 @@
 # Read Your Bible: guide for Claude Code
 
-A phone-first web app for reading the King James Version from Genesis to Revelation, alone or with friends. Reading a chapter in the app marks it, so progress is tracked automatically. Friends join by invite, and anyone can opt in to a rank board.
+A phone-first web app for reading the King James Version from Genesis to Revelation, alone or with friends. Reading a chapter in the app marks it, so progress is tracked automatically. Anyone can sign up. People can create groups, join several by invite, and each group has its own rank board.
 
 - **Live:** https://readyourbible.nanaboison-ai.workers.dev
 - **Repo:** https://github.com/NanaBoison-AI/readyourbible (public)
@@ -29,7 +29,7 @@ npm run deploy     # builds and deploys by hand. Needs a Cloudflare sign-in. Nor
 
 Notes:
 
-- `wrangler dev` uses its own local database in `.wrangler/`, which is ignored by git. The first person to join there becomes the group owner.
+- `wrangler dev` uses its own local database in `.wrangler/`, which is ignored by git.
 - The Bible text comes from `cdn.jsdelivr.net`. In a sandbox that blocks it, chapters fail to load, but everything else works. To test reading there, serve the JSON files of `aruljohn/Bible-kjv` through Miniflare's `outboundService`.
 
 ## Files
@@ -62,20 +62,22 @@ All progress uses one number for each chapter, in Bible order:
 
 ### Progress
 
-Each person has one row for each plan start month. `bits` is a string of 1,189 characters, `1` for read and `0` for unread. `n` (chapters) and `books` are counts derived from it and saved for the rank board. A book counts only when all its chapters are read, in any order.
+Each person has one row for each plan start month. `bits` is a string of 1,189 characters, `1` for read and `0` for unread. `n` (chapters) and `books` are counts derived from it and saved for the rank boards. A book counts only when all its chapters are read, in any order.
 
 `log` holds the net chapters marked on each day, by the reader's own local date. It drives "12 of 39 chapters today". Marks sent with `before: true` (from "Read some already?") count as progress but not as today's reading.
 
 ### The plan
 
-The group shares one plan:
+Each person has their own plan, in `users`:
 
 - `month`: the month it starts in, such as `2027-01`. It is also the key of the progress rows.
 - `length`: 1, 3, 6 or 12 months. Missing means 1.
 
-Changing `length` keeps all progress, since the key stays the same. Changing `month` sends everyone to a different set of rows, starting from 0. The old rows stay and come back if the month is switched back.
+Changing `length` keeps all progress, since the key stays the same. Changing `month` moves that person to a different row, starting from 0. The old row stays and comes back if the month is switched back.
 
-The daily goal is the chapters left at the start of today, divided by the days left including today, rounded up. Nothing rolls over by itself when a plan ends. The owner picks the next month.
+Someone who signs up with an invite starts on the plan of whoever runs that group. Rank boards count each person by their own plan, and show the plan of anyone whose plan differs from yours.
+
+The daily goal is the chapters left at the start of today, divided by the days left including today, rounded up. Nothing rolls over by itself when a plan ends. Each person picks their next month.
 
 ### Up next
 
@@ -85,27 +87,31 @@ The daily goal is the chapters left at the start of today, divided by the days l
 
 ### Groups, accounts and codes
 
-Each deployment has exactly one group. There are three different secrets, so don't mix them up:
+Anyone can sign up, with or without a group. A person has one account and one reading, which counts in all their groups. There are three different secrets, so don't mix them up:
 
 | Secret | Length | What it does | How it is stored |
 | --- | --- | --- | --- |
 | Sign-in code | 20 | Full access to one account. It is also the cookie value | Only its SHA-256 hash |
-| Invite code | 10 | Lets a new person join the group | Plain, in `meta` |
+| Invite code | 10 | Lets anyone, new or existing, join one group | Plain, in `reading_groups` |
 | Widget key | 24 | Read-only counts for one person | Plain, in `users` |
 
 - There are no emails or passwords. A lost sign-in code can't be recovered.
-- The first person to join an empty group becomes the owner and needs no invite. If everyone leaves, the next person to open the site becomes the owner.
-- When the owner leaves, the earliest remaining member takes over.
-- Names are unique in the group, ignoring case, with 24 characters at most.
+- Whoever creates a group runs it. When they leave, the longest-standing member takes over. A group with nobody left is deleted.
+- Everyone in a group is on its rank board. Only members can see it, so `board` must always check membership.
+- Names have 24 characters at most, and no two people in the same group can have the same one, ignoring case. Across groups they can. That is why `lname` ends in the user's id, except for people from the time of one group.
 - Codes use 32 characters with no I, L, O or U, to avoid misreading.
 
 ## Database
 
 D1, bound as `DB`. `setUp()` in `server.js` creates and upgrades the tables on the first API request of each Worker instance.
 
-- **`users`**: `id`, `name`, `lname` (lowercase, unique), `code_hash` (unique), `widget` (unique), `show` (on the rank board, default 0), `made`
+- **`users`**: `id`, `name`, `lname` (lowercase name, a line break, then the id. Unique), `code_hash` (unique), `widget` (unique), `show` (no longer used, kept for old versions), `made`, `month` and `length` (their plan)
 - **`progress`**: `user`, `month`, `bits`, `n`, `books`, `log` (JSON), `reached` (when the count last went up, for ties), `rev`, `last`. Primary key: `user` and `month`
-- **`meta`**: `k`, `v`, with the keys `owner`, `invite`, `month` and `length`
+- **`reading_groups`**: `id`, `name`, `owner`, `invite` (unique), `made`
+- **`members`**: `grp`, `user`, `joined`. Primary key: `grp` and `user`
+- **`meta`**: `k`, `v`. Only from the time of one group, with the keys `owner`, `invite`, `month` and `length`. Nothing writes to it now, but `moveIn()` reads it
+
+`moveIn()` turns that one group into a normal group with the id `FIRST`. It only touches users whose `month` is `''`, so it can run again and again. Every new user must get a `month`.
 
 `rev` prevents lost updates. `mark` reads the row, changes it and writes only if `rev` is unchanged, trying up to 6 times. Any new code that writes `bits` must do the same.
 
@@ -129,16 +135,19 @@ Every POST must come from the same origin with a JSON content type, and is limit
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /api/start?join=` | Anyone | `{ group, given, valid }`: is there a group, and is this invite good |
-| `POST /api/join` | Anyone with an invite | `{ name, show, invite, day }`. Takes a code or a whole link. Sets the cookie |
+| `GET /api/start?join=` | Anyone | `{ given, valid, name, people, member }`: what an invite opens. `member` is the group id if the reader is in it already |
+| `POST /api/join` | Anyone | `{ name, invite, day }`. Makes an account. `invite` is optional, and can be a code or a whole link. Sets the cookie |
 | `POST /api/signin` | Anyone with a code | `{ code }`. Sets the cookie |
 | `GET /api/me` | Member | Everything the app needs about the reader |
 | `GET /api/code` | Member | Their own sign-in code |
 | `POST /api/mark` | Member | `{ month, day, add, remove, before }`. Returns `{ bits, log, last }` |
-| `POST /api/settings` | Member | `{ name, show }`, each optional |
-| `GET /api/board` | Member | Only people who opted in, in rank order |
-| `GET /api/people` | Owner | Everyone else in the group |
-| `POST /api/group` | Owner | `{ month, length, newInvite, remove }`, each optional |
+| `POST /api/settings` | Member | `{ name }` |
+| `POST /api/plan` | Member | `{ month, length }`, each optional. Their own plan |
+| `POST /api/newgroup` | Member | `{ name }`. Returns `{ group, me }` |
+| `POST /api/joingroup` | Member | `{ invite }`. Returns `{ group, me }` |
+| `POST /api/leavegroup` | Member | `{ group }`. The account and reading stay |
+| `GET /api/board?group=` | In that group | Everyone in the group, in rank order |
+| `POST /api/group` | Runs that group | `{ group, name, newInvite, remove }`. All but `group` are optional. `remove` takes someone out of the group only |
 | `POST /api/signout` | Anyone | Clears the cookie |
 | `POST /api/leave` | Member | Deletes the person and all their progress |
 | `GET /w/<key>` | Anyone with the key | Read-only counts for the widget |
@@ -153,7 +162,7 @@ Plain JavaScript with no framework and no build step beyond embedding.
 - `h(tag, props, ...children)` makes elements. `p` sets the CSS variable `--p` (a share from 0 to 1) and `c` sets `--c` (a color). Text always goes in as text, never as HTML, so names can't inject markup. Keep it that way.
 - `ico(name)` draws an icon from `ICONS`, and `bar(part, whole)` draws a progress bar.
 - `show(...)` replaces the screen. `draw()` is the router.
-- Routes: `#/` (Home), `#/book/<0-65>`, `#/read/<0-65>/<chapter from 1>`, `#/board` and `#/me`. Signed-out visitors always see `Join`.
+- Routes: `#/` (Home), `#/book/<0-65>`, `#/read/<0-65>/<chapter from 1>`, `#/groups`, `#/groups/<id>`, `#/groups/new`, `#/join` (an opened invite, asks before joining) and `#/me`. `#/board` still opens the groups. Signed-out visitors always see `Join`.
 
 ### State and offline use
 
@@ -169,7 +178,7 @@ Plain JavaScript with no framework and no build step beyond embedding.
 The owner likes the current look, so extend it rather than replace it.
 
 - Black `#121214` and yellow `#f4ce23`, matching the phone widget, with glass panels over soft yellow, pink and blue light.
-- Yellow means the main action or "you". Friends get other colors on the rank board.
+- Yellow means the main action or "you". Friends get other colors on the rank boards.
 - Each of the seven parts of the Bible has its own color, set in `PARTS`.
 - Bricolage Grotesque for the interface and Literata for Bible text, both from Google Fonts.
 - Chapter pages stay calm: text first, with a text size button and a light page (`html.paper`).
@@ -195,14 +204,14 @@ The owner has a home screen widget built in the Claude app. Its code is not in t
 
 ## Testing
 
-`npm test` starts the built Worker with an in-memory database and plays several readers: joining, invites, marking, writing at the same time, the rank board, owner rights, plan length, Up next and an upgrade from an old database. Add checks with `ok("what it proves", condition)`.
+`npm test` starts the built Worker with an in-memory database and plays several readers: joining, invites, marking, writing at the same time, groups, rank boards, owner rights, plans, Up next and an upgrade from an old database. Add checks with `ok("what it proves", condition)`.
 
 There are no browser tests in the repo. After changing a screen, run `npx wrangler dev` and check at a width of 360 px:
 
-1. Join as the first person, then as a friend with the invite link, and with no invite.
+1. Sign up with no invite, and as a friend with an invite link. Open an invite link when signed in already.
 2. Read a chapter, tap Done, and see the counts and Up next change.
 3. Go offline, mark a chapter, reconnect, and see it saved.
-4. Open the rank board with and without opting in.
+4. Create a second group, switch between the two rank boards, and leave one.
 5. Copy the sign-in code, and use it to sign in from a private window.
 
 After a push, wait a minute or two, then open the live site. `GET /api/start` should answer with JSON. That shows that both the Worker and the database work.
@@ -217,20 +226,19 @@ Cloudflare Workers Builds is connected to `main` and runs `npx wrangler deploy`.
 
 ## Known limits
 
-- One group for each deployment.
 - A lost sign-in code means a lost account.
 - King James Version only. Most modern translations need a licence. To add another public-domain text, first check that its chapters match the index.
 - Progress from other Bible apps, such as YouVersion, can't be read.
 - No reminders or notifications.
 - No rate limits beyond Cloudflare's own. Codes are long enough that guessing isn't practical.
-- At most 500 people in a group (`MAX_PEOPLE`).
+- Anyone can make accounts, and nothing stops a script from making many.
+- At most 500 people in a group (`MAX_PEOPLE`) and 20 groups for a person (`MAX_GROUPS`).
 
 ## Ideas, not decided
 
 Ask the owner before starting any of these:
 
-- Sign-up without an invite. It is simpler to share, but strangers could join and see the rank board.
-- Several groups in one deployment
+- A shared plan for a group
 - Daily reminders
 - Another public-domain translation
 - Reading streaks, built from `log`

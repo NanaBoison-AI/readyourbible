@@ -49,15 +49,15 @@ const today = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d
 const dayNo = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d ?? 1) / 86400000; };
 const monthName = (m, year) => new Intl.DateTimeFormat("en", { month: "long", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }).format(new Date(m + "-01T00:00Z"));
 const share = (n, all) => (n <= 0 ? 0 : n >= all ? 100 : Math.min(99, Math.max(1, Math.round(n / all * 100))));
-const count = (n, one) => n + " " + one + (n === 1 ? "" : "s");
+const count = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
 
 const isRead = i => me.bits[i] === "1";
 const readIn = b => { let n = 0; for (let i = b.from; i < b.from + b.size; i++) if (isRead(i)) n++; return n; };
 const LENGTHS = { 1: "1 month", 3: "3 months", 6: "6 months", 12: "1 year" };
 const nextOf = (bits, last) => { const on = bits.indexOf("0", Math.max(0, last)); return on < 0 ? bits.indexOf("0") : on; }; // goes on from the last chapter read, then back to what was left out
 const addMonths = (m, n) => { const [y, k] = m.split("-").map(Number); return new Date(Date.UTC(y, k - 1 + n, 1)).toISOString().slice(0, 7); };
-const planName = () => { const len = me.length ?? 1, end = addMonths(me.month, len - 1), short = m => monthName(m).slice(0, 3); // "January 2027", "Jan to Mar 2027", "Jul 2027 to Jun 2028"
-  return len === 1 ? monthName(me.month, true) : short(me.month) + (me.month.slice(0, 4) === end.slice(0, 4) ? "" : " " + me.month.slice(0, 4)) + " to " + short(end) + " " + end.slice(0, 4); };
+const planName = (who = me) => { const len = who.length ?? 1, end = addMonths(who.month, len - 1), short = m => monthName(m).slice(0, 3); // "January 2027", "Jan to Mar 2027", "Jul 2027 to Jun 2028"
+  return len === 1 ? monthName(who.month, true) : short(who.month) + (who.month.slice(0, 4) === end.slice(0, 4) ? "" : " " + who.month.slice(0, 4)) + " to " + short(end) + " " + end.slice(0, 4); };
 const facts = () => {
   const n = [...me.bits].filter(x => x === "1").length, books = BOOKS.filter(b => readIn(b) === b.size).length, next = nextOf(me.bits, me.last ?? -1), t = me.log[today()] ?? 0;
   const len = me.length ?? 1, first = dayNo(me.month), days = dayNo(addMonths(me.month, len)) - first, day = dayNo(today()) - first + 1;
@@ -102,11 +102,12 @@ const refresh = async () => {
   const mine = session;
   const fresh = await api("me").catch(() => null);
   if (!fresh || mine !== session) return;
-  const same = fresh.bits === me.bits && fresh.month === me.month && fresh.length === me.length && fresh.last === me.last && fresh.show === me.show && fresh.name === me.name;
+  const same = fresh.bits === me.bits && fresh.month === me.month && fresh.length === me.length && fresh.last === me.last && fresh.name === me.name && JSON.stringify(fresh.groups) === JSON.stringify(me.groups);
   me = fresh; queue.forEach(applyMark); keep();
   if (!same && !location.hash.startsWith("#/read") && !["INPUT", "SELECT"].includes(document.activeElement?.tagName)) draw(false);
 };
-const enter = data => { session++; me = data; queue = []; keep(); history.replaceState(null, "", "/#/"); draw(); };
+const update = data => { me = data; queue.forEach(applyMark); keep(); }; // a new account state from the server, with the unsent marks on top
+const enter = data => { session++; me = data; queue = []; keep(); history.replaceState(null, "", saved.get("invite", "") ? "/#/join" : "/#/"); draw(); };
 const forget = () => { session++; me = null; queue = []; saved.clear(); history.replaceState(null, "", "/#/"); draw(); };
 
 const textCache = new Map();
@@ -124,13 +125,12 @@ const form = (run, ...kids) => {
   return f;
 };
 const field = (name, label, props) => [h("label", { htmlFor: name }, label), h("input", { type: "text", id: name, name, autocomplete: "off", ...props })];
-const checkbox = (props, title, more) => h("label", { className: "check" }, h("input", { type: "checkbox", ...props }), h("span", {}, h("b", {}, title), h("span", { className: "soft" }, more)));
 
 // Icons, drawn here so that nothing else has to load
 const ICONS = {
   book: "M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5 .5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13", rank: "M5 20v-7M12 20V5M19 20v-10", you: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5",
   copy: "M9 9h10.5v11H9zM15 9V4H4.5v11H9", check: "M5 12.5l4.5 4.5L19 7.5", back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", share: "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8", save: "M12 4v11M8 11.5l4 4 4-4M5 20h14",
-  widget: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", group: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.200 2.3 3.600 4.7", edit: "M5 19l1-4L16 5l3 3L9 18z", sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.400 1.400M17.3 17.3l1.400 1.400M5.3 18.7l1.400-1.400M17.3 6.7l1.400-1.400", moon: "M19.5 14A8 8 0 0 1 10 4.5a8 8 0 1 0 9.5 9.5z", catch: "M4 6h9M4 12h6M4 18h5M13 16l3 3 5.5-7",
+  widget: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", group: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.200 2.3 3.600 4.7", edit: "M5 19l1-4L16 5l3 3L9 18z", sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.400 1.400M17.3 17.3l1.400 1.400M5.3 18.7l1.400-1.400M17.3 6.7l1.400-1.400", moon: "M19.5 14A8 8 0 0 1 10 4.5a8 8 0 1 0 9.5 9.5z", plus: "M12 5v14M5 12h14", leave: "M14 4H5v16h9M10 12h10M16.500 8l4 4-4 4", plan: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", catch: "M4 6h9M4 12h6M4 18h5M13 16l3 3 5.5-7",
 };
 const ico = (name, size = 22) => { const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path"); for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(k, v); p.setAttribute("d", ICONS[name]); s.append(p); return s; };
 const bar = (part, whole) => h("span", { className: "bar", p: whole ? part / whole : 0 });
@@ -139,26 +139,43 @@ const bar = (part, whole) => h("span", { className: "bar", p: whole ? part / who
 const PARTS = [["Law", 0, 5, "#f4ce23"], ["History", 5, 17, "#ffb067"], ["Poetry", 17, 22, "#ffa9d2"], ["Major prophets", 22, 27, "#c9b6ff"], ["Minor prophets", 27, 39, "#a5ddfe"], ["Gospels and Acts", 39, 44, "#8fe6bd"], ["Letters and Revelation", 44, 66, "#ff9f8f"]];
 const colorOf = b => PARTS.find(p => b.i < p[2])[3];
 
-const SHOW = ["Show me on the rank board", "Everyone in the group sees your name and how far you are. You can turn this off at any time."];
+const SEEN = "Everyone in the group sees your name and how far you are.";
 
+// Signed out: start reading, with or without an invite
 const Join = () => {
-  const fromLink = new URLSearchParams(location.search).get("join");
-  if (fromLink) saved.set("invite", fromLink); // kept, so that it is still there when they come back later or open the app from the Home screen
-  const invite = fromLink ?? saved.get("invite", "");
-  const note = h("p", { className: "soft small", style: "margin:8px 0 0" }), ask = h("div", { hidden: true }, field("invite", "Invite link or code", { value: "", autocapitalize: "none", spellcheck: false }), note);
-  const needInvite = text => { note.textContent = text; ask.hidden = false; };
-  api("start?join=" + encodeURIComponent(invite)).then(r => { if (r.group && !r.valid) needInvite(r.given ? "The invite you opened isn't right, or it has been replaced. Ask your friend to send it again, then paste it here." : "Ask your friend for it, then paste it here. It's in their app under You."); }).catch(() => {});
+  const invite = saved.get("invite", ""), invited = h("section", { className: "hero small-hero", hidden: true }), note = h("p", { className: "soft small", hidden: true, style: "margin:14px 0 0" });
+  let good = invite; // an invite that no longer works doesn't stop anyone from reading
+  if (invite) api("start?join=" + encodeURIComponent(invite)).then(r => {
+    if (r.valid) { invited.replaceChildren(h("p", {}, "You're invited to"), h("strong", {}, r.name), h("p", { style: "margin:0" }, SEEN)); invited.hidden = false; }
+    else { good = ""; saved.set("invite", ""); note.textContent = "The invite you opened isn't right, or it has been replaced. You can start reading now, and join the group later with a new link."; note.hidden = false; }
+  }).catch(() => {});
   show(
     h("header", { className: "welcome" }, h("span", { className: "logo" }, ico("book", 34)), h("h1", {}, "Read Your Bible"), h("p", { className: "soft" }, "Read here, and every chapter is marked for you. 1,189 chapters, 66 books, King James Version.")),
-    h("section", { className: "glass" }, form(async f => { try { enter(await api("join", { name: f.name.value, show: f.show.checked, invite: f.invite.value.trim() || invite, day: today() })); } catch (e) { if (e.status === 403 && ask.hidden) needInvite("Paste the link or code here."); throw e; } },
-      field("name", "Your name", { maxLength: 24, autocomplete: "nickname", required: true }), ask,
-      checkbox({ name: "show" }, ...SHOW),
-      h("button", { className: "main wide", type: "submit" }, "Start reading"))),
+    invited,
+    h("section", { className: "glass" }, form(async f => { const data = await api("join", { name: f.name.value, invite: good, day: today() }); saved.set("invite", ""); enter(data); },
+      field("name", "Your name", { maxLength: 24, autocomplete: "nickname", required: true }), note,
+      h("button", { className: "main wide", type: "submit", style: "margin-top:16px" }, "Start reading"))),
     h("details", { className: "glass fold" }, h("summary", {}, h("span", {}, "I already have a sign-in code"), ico("next", 20)),
       form(async f => enter(await api("signin", { code: f.code.value })),
         field("code", "Your sign-in code", { autocapitalize: "characters", spellcheck: false, required: true }),
         h("p", { className: "soft small", style: "margin:8px 0 14px" }, "It's at the top of the You page on your other device."),
         h("button", { className: "wide", type: "submit" }, "Sign in"))));
+};
+
+// Signed in, and an invite link was opened: ask first, since joining shows your name to the group
+const Invited = async () => {
+  const here = location.hash, invite = saved.get("invite", ""), done = to => { saved.set("invite", ""); history.replaceState(null, "", "/" + to); draw(); };
+  if (!invite) return done("#/groups");
+  show(h("p", { className: "soft" }, "Loading"));
+  try {
+    const r = await api("start?join=" + encodeURIComponent(invite));
+    if (location.hash !== here) return;
+    if (r.member && groupsOf().some(g => g.id === r.member)) return done("#/groups/" + r.member);
+    if (!r.valid) return show(h("section", { className: "glass" }, h("h1", {}, "This invite doesn't work"), h("p", { className: "soft", style: "margin:10px 0 18px" }, "It isn't right, or it has been replaced. Ask your friend to send it again."), h("button", { className: "main wide", onclick: () => done("#/") }, "Go to my reading")));
+    show(h("section", { className: "hero small-hero" }, h("p", {}, "You're invited to"), h("strong", {}, r.name), h("p", {}, count(r.people, "person", "people") + " reading together. " + SEEN + " You keep all your reading."),
+      form(async () => { const x = await api("joingroup", { invite }); update(x.me); toast("You joined " + r.name); done("#/groups/" + x.group); }, h("button", { className: "dark wide", type: "submit" }, "Join group"))),
+      h("button", { className: "wide", onclick: () => done("#/") }, "Not now"));
+  } catch (e) { if (location.hash === here) show(h("section", { className: "glass" }, h("p", {}, e.message), h("button", { onclick: Invited }, "Try again"))); }
 };
 
 const Home = () => {
@@ -221,45 +238,83 @@ const Chapter = async (bi, c) => {
   }
 };
 
-const inviteLink = () => location.origin + "/?join=" + me.invite;
+const groupsOf = () => me?.groups ?? []; // missing in what an older version of the app saved
 const copy = async (text, said) => { try { await navigator.clipboard.writeText(text); toast(said); return true; } catch { prompt("Copy this:", text); return false; } };
-const invite = async () => {
-  const data = { title: "Read Your Bible", text: "Join me on Read Your Bible. We are reading the whole Bible in " + ({ 3: "3 months", 6: "6 months", 12: "a year" }[me.length] ?? monthName(me.month)) + ".", url: inviteLink() };
-  if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e.name === "AbortError") return; } }
-  await copy(inviteLink(), "Invite link copied");
+const invite = async g => {
+  const url = location.origin + "/?join=" + g.invite;
+  if (navigator.share) { try { await navigator.share({ title: "Read Your Bible", text: "Join " + g.name + " on Read Your Bible. We are reading the whole Bible together.", url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  await copy(url, "Invite link copied");
 };
-const setShow = async on => { const r = await api("settings", { show: on }); me.show = r.show; keep(); toast(on ? "You're on the rank board" : "You're off the rank board"); };
 
 const FACES = ["#a5ddfe", "#ffa9d2", "#8fe6bd", "#ffb067", "#c9b6ff", "#ff9f8f"]; // friends. You are always yellow
 const faceOf = p => (p.me ? "#f4ce23" : FACES[[...p.id].reduce((s, c) => s + c.charCodeAt(0), 0) % FACES.length]);
 const face = (name, color, cls = "") => h("span", { className: "face " + cls, c: color, "aria-hidden": "true" }, [...name][0].toUpperCase());
 
-const Board = async () => {
-  const here = location.hash, people = h("div", {}, h("p", { className: "soft" }, "Loading"));
-  const offer = me.show ? null : h("section", { className: "hero small-hero" }, h("strong", {}, "You're not on the board"), h("p", {}, "Join, and everyone in the group sees your name and how far you are."),
-    h("button", { className: "dark wide", onclick: async e => { e.target.disabled = true; try { await setShow(true); if (location.hash === here) Board(); } catch (x) { toast(x.message); e.target.disabled = false; } } }, "Show me on the board"));
-  show(h("header", { className: "hello" }, h("h1", {}, "Rank board"), h("span", { className: "chip" }, planName())), offer, people,
-    h("button", { className: "wide", style: "margin-top:16px", onclick: invite }, ico("share", 20), "Invite friends"));
+const act = (label, run, cls = "") => h("button", { className: cls, onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await run(b); } catch (x) { toast(x.message); } b.disabled = false; } }, label);
+const fold = (icon, title, ...kids) => h("details", { className: "fold" }, h("summary", {}, ico(icon), h("span", { className: "grow" }, title), ico("next", 20)), h("div", { className: "in" }, kids));
+const tap = (icon, title, more, last, run) => h("button", { className: "tap", onclick: run }, ico(icon), h("span", { className: "grow" }, title, h("small", {}, more)), ico(last, 20));
+
+// The groups you are in, one at a time. Each has its own rank board
+const switcher = on => groupsOf().length > 0 && h("nav", { className: "switcher", "aria-label": "Your groups" },
+  groupsOf().map(g => h("a", { href: "#/groups/" + g.id, "aria-current": g.id === on ? "page" : null }, h("span", {}, g.name))), h("a", { href: "#/groups/new", "aria-label": groupsOf().length > 1 ? "Add group" : null, "aria-current": on === "new" ? "page" : null }, ico("plus", 20), groupsOf().length === 1 ? "Add group" : null));
+
+const NewGroup = () => show(
+  h("header", { className: "hello" }, h("h1", {}, "Groups")), switcher("new"),
+  !groupsOf().length && h("p", { className: "soft", style: "margin:0 2px 18px" }, "Read with friends, family or your church. Each group has its own rank board, and your reading counts in all of them."),
+  h("section", { className: "glass" }, form(async f => { const r = await api("newgroup", { name: f.name.value }); update(r.me); toast("Group created. Now invite your friends"); go("#/groups/" + r.group); },
+    h("h2", {}, "Create a group"), field("name", "Group name", { maxLength: 32, required: true }), h("button", { className: "main wide", type: "submit", style: "margin-top:14px" }, "Create group"))),
+  h("section", { className: "glass" }, form(async f => { const r = await api("joingroup", { invite: f.invite.value }); update(r.me); go("#/groups/" + r.group); },
+    h("h2", {}, "Join a group"), field("invite", "Invite link or code", { autocapitalize: "none", spellcheck: false, required: true }), h("p", { className: "soft small", style: "margin:8px 0 14px" }, "Ask a friend in the group for it. " + SEEN), h("button", { className: "wide", type: "submit" }, "Join group"))));
+
+const Groups = async id => {
+  const g = groupsOf().find(g => g.id === id) ?? (id ? null : groupsOf().find(g => g.id === saved.get("group", ""))) ?? groupsOf()[0];
+  if (!g || id === "new") return NewGroup();
+  saved.set("group", g.id);
+  const here = location.hash, people = h("div", {}, h("p", { className: "soft" }, "Loading")), manage = g.owner ? Manage(g) : null, title = h("h1", {}, g.name), size = h("span", { className: "chip" }, count(g.people, "person", "people"));
+  const again = () => { if (location.hash === here) Groups(id); };
+  show(h("header", { className: "hello" }, title, size), switcher(g.id), people,
+    h("button", { className: "main wide", style: "margin:16px 0 12px", onclick: () => invite(g) }, ico("share", 20), "Invite friends"),
+    h("p", { className: "soft small", style: "text-align:center" }, "Or give them the code ", h("b", { className: "num" }, g.invite)),
+    h("section", { className: "glass list" }, manage?.box,
+      tap("leave", "Leave group", "You keep your account and all your reading", "next", async e => { const b = e.currentTarget;
+        if (!confirm(g.people === 1 ? "Leave " + g.name + "? You're the only one in it, so the group will be deleted." : "Leave " + g.name + "? You need an invite to come back.")) return;
+        b.disabled = true; try { update(await api("leavegroup", { group: g.id })); toast("You left " + g.name); go("#/groups"); } catch (x) { toast(x.message); b.disabled = false; } })));
+  $(".switcher [aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" });
   try {
     await send();
-    const r = await api("board");
+    const r = await api("board?group=" + g.id);
     if (location.hash !== here) return;
-    if (!r.people.length) return people.replaceChildren(h("section", { className: "glass" }, h("p", { style: "margin:0" }, "Nobody is on the board yet. Be the first.")));
+    g.name = title.textContent = r.name; g.people = r.people.length; size.textContent = count(g.people, "person", "people"); keep(); // fresher than what the phone had
+    manage?.fill(r.people, again);
     const mine = r.people.findIndex(p => p.me), hang = r.people.slice(0, 8);
     if (mine >= 8) hang[7] = r.people[mine];
     people.replaceChildren(
       h("section", { className: "glass race", "aria-hidden": "true" }, [["Genesis", 0], ["Job", 436], ["Isaiah", 679], ["Matthew", 929], ["Revelation", ALL]].map(([name, at]) => h("div", { className: "at", p: at / ALL }, name)), h("div", { className: "hang" }, hang.map(p => h("div", { className: "ribbon", p: p.n / ALL, c: faceOf(p) }, h("span", {}, [...p.name][0].toUpperCase()))))),
       h("ol", { className: "rank" }, r.people.map((p, k) => h("li", { className: p.me ? "glass me" : "glass", c: faceOf(p) }, h("span", { className: "place" }, k + 1), face(p.name, faceOf(p)),
-        h("span", { className: "grow" }, h("span", { className: "line" }, h("span", { className: "who" }, p.name, p.me ? h("span", { className: "soft" }, " (you)") : null), h("b", { className: "num" }, share(p.n, ALL) + "%")), bar(p.n, ALL), h("span", { className: "soft small num" }, count(p.n, "chapter") + ", " + count(p.books, "book")))))),
+        h("span", { className: "grow" }, h("span", { className: "line" }, h("span", { className: "who" }, p.name, p.me ? h("span", { className: "soft" }, " (you)") : null), h("b", { className: "num" }, share(p.n, ALL) + "%")), bar(p.n, ALL), h("span", { className: "soft small num" }, count(p.n, "chapter") + ", " + count(p.books, "book")),
+          planName(p) !== planName() && h("span", { className: "soft small" }, "Plan: " + planName(p)))))),
       h("p", { className: "soft small" }, "Most chapters read comes first. On a tie, whoever got there first leads."));
-  } catch (e) { if (location.hash === here) people.replaceChildren(h("section", { className: "glass" }, h("p", {}, e.message), h("button", { onclick: Board }, "Try again"))); }
+  } catch (e) {
+    if (location.hash !== here) return;
+    if (e.status === 404) { me.groups = me.groups.filter(x => x.id !== g.id); keep(); toast(e.message); return go("#/groups"); } // removed from it meanwhile
+    people.replaceChildren(h("section", { className: "glass" }, h("p", {}, e.message), h("button", { onclick: again }, "Try again")));
+  }
+};
+
+// For the person who runs the group
+const Manage = g => {
+  const list = h("ul", { className: "people" }, h("li", { className: "soft" }, "Connect to see who has joined."));
+  const fill = (people, again) => { const others = people.filter(p => !p.me); list.replaceChildren(...(others.length ? others.map(p => h("li", {}, face(p.name, faceOf(p)), h("span", { className: "grow" }, p.name),
+    act("Remove", async () => { if (confirm("Remove " + p.name + " from " + g.name + "? They keep their account and reading. To keep them from coming back, make a new invite link too.")) { update(await api("group", { group: g.id, remove: p.id })); toast(p.name + " was removed"); again(); } }, "danger"))) : [h("li", { className: "soft" }, "No friends have joined yet.")])); };
+  const box = fold("group", "Manage group", h("p", { className: "soft" }, "You run this group, so only you see this."),
+    form(async f => { update(await api("group", { group: g.id, name: f.name.value })); toast("Group name saved"); draw(false); }, field("name", "Group name", { maxLength: 32, value: g.name, required: true }), h("button", { type: "submit", style: "margin-top:10px" }, "Save name")),
+    h("h3", {}, "Members"), list,
+    act("Make a new invite link", async () => { if (confirm("The old invite link will stop working. Friends who have joined stay.")) { update(await api("group", { group: g.id, newInvite: true })); toast("New invite link ready"); draw(false); } }, "wide"));
+  return { box, fill };
 };
 
 const Me = () => {
-  const act = (label, run, cls = "") => h("button", { className: cls, onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await run(b); } catch (x) { toast(x.message); } b.disabled = false; } }, label);
-  const fold = (icon, title, ...kids) => h("details", { className: "fold" }, h("summary", {}, ico(icon), h("span", { className: "grow" }, title), ico("next", 20)), h("div", { className: "in" }, kids));
-  const tap = (icon, title, more, last, run) => h("button", { className: "tap", onclick: run }, ico(icon), h("span", { className: "grow" }, title, h("small", {}, more)), ico(last, 20));
-  const f = facts(), here = location.hash;
+  const f = facts();
 
   // Who you are
   const nameForm = form(async x => { const r = await api("settings", { name: x.name.value }); me.name = r.name; keep(); toast("Name saved"); Me(); },
@@ -278,8 +333,6 @@ const Me = () => {
   const codeCard = h("section", { className: "hero key" }, h("h2", {}, "Your sign-in code"), h("div", { className: "keyrow" }, text, copyCode),
     h("p", {}, "Save this somewhere safe. It opens your reading on any device, and a lost code can't be recovered. Don't share it."));
 
-  const sw = h("input", { type: "checkbox", className: "switch", checked: me.show, "aria-label": SHOW[0], onchange: async e => { const on = e.target.checked; try { await setShow(on); } catch (x) { e.target.checked = !on; toast(x.message); } } });
-
   const pick = h("select", { id: "book" }, BOOKS.map(b => h("option", { value: b.i }, b.name))), chap = h("select", { id: "chapter" });
   const fill = () => chap.replaceChildren(...Array.from({ length: BOOKS[pick.value].size }, (_, k) => h("option", { value: k + 1 }, k + 1)));
   pick.addEventListener("change", fill); fill();
@@ -291,13 +344,9 @@ const Me = () => {
   offline.querySelector("small").replaceWith(offText);
 
   show(head, nameForm, codeCard,
-    h("h2", { className: "label" }, "Friends"),
-    h("section", { className: "glass list" },
-      h("label", { className: "tap" }, ico("rank"), h("span", { className: "grow" }, "Show on rank board", h("small", {}, "Everyone in the group sees your name and how far you are")), sw),
-      tap("share", "Invite friends", "Send the link, or give them the code " + me.invite, "next", invite),
-      me.owner && Group(act, fold)),
     h("h2", { className: "label" }, "Reading"),
     h("section", { className: "glass list" },
+      fold("plan", "Your plan: " + planName(), Plan()),
       fold("catch", "Read some already?", h("p", { className: "soft" }, "Mark everything from Genesis 1 up to and including this chapter."),
         h("div", { className: "two" }, h("div", { style: "flex:2" }, h("label", { htmlFor: "book" }, "Book"), pick), h("div", { style: "flex:1" }, h("label", { htmlFor: "chapter" }, "Chapter"), chap)),
         h("button", { className: "main wide", style: "margin-top:14px", onclick: () => {
@@ -306,27 +355,25 @@ const Me = () => {
       offline,
       tap("widget", "Copy widget link", "For a Home screen widget. It shows your counts, so keep it private", "copy", () => copy(location.origin + "/w/" + me.widget, "Widget link copied"))),
     h("h2", { className: "label" }, "Account"),
-    h("section", { className: "glass" }, h("p", { className: "soft" }, "Copy your sign-in code before you sign out. Deleting removes your name and all your progress for good."),
+    h("section", { className: "glass" }, h("p", { className: "soft" }, "Copy your sign-in code before you sign out. Deleting removes you from your groups, and your name and progress for good."),
       h("div", { className: "two" }, act("Sign out", async () => { if (queue.length) await send(); if (queue.length) throw new Error("Some chapters aren't saved online yet. Connect, then sign out."); if (confirm("Do you have your sign-in code? You need it to come back.")) { await api("signout", {}); forget(); } }),
         act("Delete account", async () => { if (confirm("Delete your name and all your progress? This can't be undone.")) { await api("leave", {}); forget(); } }, "danger"))));
 };
 
-const Group = (act, fold) => {
-  const people = h("ul", { className: "people" }), now = today().slice(0, 7), list = new Set([me.month]);
-  for (let k = 0; k < 13; k++) { const [y, m] = now.split("-").map(Number); list.add(new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 7)); }
-  const months = h("select", { id: "month", onchange: async e => { const v = e.target.value; try {
-    if (!confirm("Move everyone to " + monthName(v, true) + "? Everyone starts again from 0 there. The reading so far is kept, and comes back if you switch back.")) { e.target.value = me.month; return; }
-    await send(); me = await api("group", { month: v }); queue.forEach(applyMark); keep(); say(); toast("The plan now starts in " + monthName(v)); } catch (x) { e.target.value = me.month; toast(x.message); } } },
-    [...list].sort().map(m => h("option", { value: m, selected: m === me.month }, monthName(m, true))));
+// Each person's own plan. It counts the same in every group
+const Plan = () => {
+  const now = today().slice(0, 7), list = new Set([me.month]);
+  for (let k = 0; k < 13; k++) list.add(addMonths(now, k));
+  const change = async (e, body, was, said) => { const title = e.target.closest("details").querySelector("summary .grow");
+    try { await send(); update(await api("plan", body)); say(); title.textContent = "Your plan: " + planName(); toast(said); } catch (x) { e.target.value = was; toast(x.message); } };
+  const months = h("select", { id: "month", onchange: e => { const v = e.target.value;
+    if (!confirm("Start in " + monthName(v, true) + "? You start again from 0 there, in your groups too. Your reading so far is kept, and comes back if you switch back.")) { e.target.value = me.month; return; }
+    change(e, { month: v }, me.month, "Your plan now starts in " + monthName(v)); } }, [...list].sort().map(m => h("option", { value: m, selected: m === me.month }, monthName(m, true))));
   const pace = h("p", { className: "soft small", style: "margin-top:8px" }), say = () => { const f = facts(); pace.textContent = f.goal ? "You have " + count(ALL - f.n, "chapter") + " left, about " + f.goal + " a day." : f.pace + "."; };
-  const lengths = h("select", { id: "length", onchange: async e => { const v = +e.target.value; try { await send(); me = await api("group", { length: v }); queue.forEach(applyMark); keep(); say(); toast("The plan is now " + LENGTHS[v]); } catch (x) { e.target.value = me.length ?? 1; toast(x.message); } } },
+  const lengths = h("select", { id: "length", onchange: e => change(e, { length: +e.target.value }, me.length ?? 1, "Your plan is now " + LENGTHS[e.target.value]) },
     Object.entries(LENGTHS).map(([v, name]) => h("option", { value: v, selected: +v === (me.length ?? 1) }, name)));
   say();
-  const load = async () => { try { const r = await api("people"); people.replaceChildren(...(r.people.length ? r.people.map(p => h("li", {}, face(p.name, faceOf(p)), h("span", { className: "grow" }, p.name), act("Remove", async () => { if (confirm("Remove " + p.name + " and their progress? This can't be undone.")) { await api("group", { remove: p.id }); load(); } }, "danger"))) : [h("li", { className: "soft" }, "No friends have joined yet.")])); } catch { people.replaceChildren(h("li", { className: "soft" }, "Connect to see who has joined.")); } };
-  load();
-  return fold("group", "Manage your group", h("p", { className: "soft" }, "You started this group, so only you see this."),
-    h("label", { htmlFor: "length" }, "Plan length"), lengths, pace, h("label", { htmlFor: "month" }, "Starts in"), months, h("label", {}, "Members"), people,
-    act("Make a new invite link", async () => { if (confirm("The old invite link will stop working. Friends who have joined stay.")) { me = await api("group", { newInvite: true }); queue.forEach(applyMark); keep(); toast("New invite link ready"); } }, "wide"));
+  return [h("label", { htmlFor: "length", style: "margin-top:0" }, "Plan length"), lengths, pace, h("label", { htmlFor: "month" }, "Starts in"), months];
 };
 
 const go = hash => { if (location.hash === hash) draw(); else location.hash = hash; };
@@ -334,15 +381,17 @@ const draw = (top = true) => {
   const [, page, a, c] = location.hash.split("/");
   $("#tabs").hidden = !me || page === "read";
   if (page !== "read") paper(false);
-  const tab = page === "board" || page === "me" ? "#/" + page : "#/";
+  const tab = ["groups", "board", "join"].includes(page) ? "#/groups" : page === "me" ? "#/me" : "#/";
   document.querySelectorAll("#tabs a").forEach(x => (x.getAttribute("href") === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
-  if (!me) Join(); else if (page === "read") Chapter(+a, +c); else if (page === "book") Book(+a); else if (page === "board") Board(); else if (page === "me") Me(); else Home();
+  if (!me) Join(); else if (page === "read") Chapter(+a, +c); else if (page === "book") Book(+a); else if (page === "join") Invited(); else if (page === "groups" || page === "board") Groups(a); else if (page === "me") Me(); else Home();
   if (top) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
 };
 addEventListener("hashchange", () => draw());
 addEventListener("online", refresh);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 document.querySelectorAll("#tabs a").forEach((a, i) => a.prepend(ico(["book", "rank", "you"][i])));
+const opened = new URLSearchParams(location.search).get("join"); // an invite link. Kept, so that it is still there when they come back later or after signing in
+if (opened) { saved.set("invite", opened); history.replaceState(null, "", me ? "/#/join" : "/"); }
 draw(); refresh();
 if (!me) api("me").then(enter).catch(() => {}); // the cookie can outlive what the browser saved
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

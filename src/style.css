@@ -50,9 +50,6 @@ label { display: block; font-weight: 600; margin: 16px 0 6px; }
 form > label:first-child { margin-top: 0; }
 input[type=text], select { width: 100%; min-height: 50px; padding: 10px 14px; font: 400 17px var(--ui); color: var(--ink); background: rgba(0, 0, 0, .32); border: 1px solid rgba(255, 255, 255, .42); border-radius: 14px; }
 option { background: #232326; color: #fff; }
-.check { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; margin: 20px 0; cursor: pointer; }
-.check input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--sun); }
-.check b { display: block; font-weight: 600; }
 .error { color: var(--red); font-weight: 600; margin: 12px 0 0; }
 .error:empty { display: none; }
 
@@ -131,6 +128,18 @@ html.paper .stick { background: rgba(255, 255, 255, .8); }
 .face { width: 42px; height: 42px; border-radius: 50%; background: var(--c); color: #121214; display: grid; place-items: center; font-weight: 700; font-size: 19px; flex: none; }
 .face.big { width: 68px; height: 68px; font-size: 32px; }
 
+/* One chip for each group you are in */
+.switcher { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 16px; padding: 4px 16px; scrollbar-width: none; }
+.switcher::-webkit-scrollbar { display: none; }
+.switcher a { flex: none; min-width: 46px; min-height: 46px; max-width: 172px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 99px; background: var(--glass); border: 1px solid var(--edge); font-weight: 600; text-decoration: none; }
+.switcher a > svg:only-child { margin: 0 -4px; }
+.switcher a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switcher a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.hello h1 { overflow-wrap: anywhere; min-width: 0; }
+.in h3 { font-size: 17px; font-weight: 600; margin: 20px 0 0; }
+.small-hero strong { overflow-wrap: anywhere; }
+.small-hero + .wide { margin-top: 0; }
+
 /* You */
 .profile { display: flex; align-items: center; gap: 14px; margin: 4px 2px 18px; }
 .profile h1 { overflow-wrap: anywhere; } .profile p { margin: 2px 0 0; }
@@ -149,9 +158,6 @@ html.paper .stick { background: rgba(255, 255, 255, .8); }
 .tap > svg:last-child { color: var(--soft); }
 .tap small { display: block; font-weight: 400; font-size: 15px; line-height: 1.35; color: var(--soft); margin-top: 2px; }
 .in { padding-bottom: 18px; }
-.switch { appearance: none; -webkit-appearance: none; flex: none; width: 54px; height: 32px; margin: 0; border-radius: 99px; background: rgba(255, 255, 255, .24); position: relative; cursor: pointer; transition: background .18s; }
-.switch::after { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .18s, background .18s; }
-.switch:checked { background: var(--sun); } .switch:checked::after { transform: translateX(22px); background: #121214; }
 .people { list-style: none; padding: 0; margin: 0 0 14px; }
 .people li { display: flex; align-items: center; gap: 12px; min-height: 62px; overflow-wrap: anywhere; }
 .people button { min-height: 44px; padding: 8px 16px; font-size: 16px; }

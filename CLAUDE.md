@@ -9,7 +9,9 @@ A phone-first web app for reading the King James Version from Genesis to Revelat
 
 ## Rules that matter most
 
-1. **Pushing to `main` deploys to production.** Cloudflare builds and deploys on each push. Run `npm test` first, and push only when the owner has asked for the change.
+**Always work in the `dev` branch.** Commit and push there, even if the session starts on another branch. Merge `dev` into `main` only when the owner asks for a release.
+
+1. **Pushing to `main` deploys to production.** Cloudflare builds and deploys on each push. Run `npm test` first, and push only when the owner has asked for the release.
 2. **Edit `src/`, never `worker.js`.** `worker.js` is built from `src/` by `build.mjs`. Commit the rebuilt `worker.js` with the source, because Cloudflare deploys the committed file.
 3. **Never lose reading progress.** There are no migration files and no automatic backup. Follow "Changing the database".
 4. **The repo is public.** Never commit sign-in codes, invite codes, widget links (`/w/...`), names of readers or database exports.
@@ -22,7 +24,7 @@ npm install        # miniflare and wrangler, both for development only
 npm run build      # src/ -> worker.js
 npm test           # builds, then runs test.mjs in Cloudflare's local runtime with a real D1
 npx wrangler dev   # serves worker.js locally with a local database. Run the build after each edit in src/
-npm run deploy     # builds and deploys by hand. Needs a Cloudflare sign-in. Normally just push to main
+npm run deploy     # builds and deploys by hand. Needs a Cloudflare sign-in. Normally just release to main
 ```
 
 Notes:

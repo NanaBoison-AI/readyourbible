@@ -24,6 +24,8 @@ const hash = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256",
 const metaOf = async db => Object.fromEntries((await db.prepare("SELECT k, v FROM meta").all()).results.map(r => [r.k, r.v]));
 const setMeta = (db, k, v) => db.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(k, v);
 
+const inviteFrom = v => { const s = String(v ?? "").toUpperCase(); return (s.match(/JOIN=([A-Z0-9]+)/)?.[1] ?? s).replace(/[^A-Z0-9]/g, ""); }; // a code, or a whole link with one in it
+
 const isMonth = m => typeof m === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(m);
 const isDay = d => typeof d === "string" && /^20\d\d-\d\d-\d\d$/.test(d) && Math.abs(Date.parse(d) - Date.now()) < 40 * 86400000; // late marks from a phone that was offline
 const cleanName = v => {
@@ -56,7 +58,11 @@ const POSTS = {
   async join({ db, body, today }) {
     const name = cleanName(body.name), meta = await metaOf(db);
     const { total } = await db.prepare("SELECT COUNT(*) AS total FROM users").first();
-    if (total > 0 && String(body.invite ?? "").toUpperCase() !== meta.invite) throw new Fail(403, "This invite link doesn't work any more. Ask your friend for a new one.");
+    if (total > 0) {
+      const invite = inviteFrom(body.invite);
+      if (!invite) throw new Fail(403, "You need an invite to join. Ask your friend for their invite link or code.");
+      if (invite !== meta.invite) throw new Fail(403, "That invite isn't right, or it has been replaced. Ask your friend to send it again.");
+    }
     if (total >= MAX_PEOPLE) throw new Fail(403, "This group is full.");
     const id = random(12), code = random(20), work = [
       db.prepare("INSERT INTO users (id, name, lname, code_hash, widget, show, made) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, name, name.toLowerCase(), await hash(code), random(24), body.show === true ? 1 : 0, Date.now())];
@@ -117,6 +123,10 @@ const POSTS = {
 };
 
 const GETS = {
+  async start({ req, db }) { // what someone who is not signed in needs to know: is there a group yet, and does this invite open it
+    const meta = await metaOf(db), invite = inviteFrom(new URL(req.url).searchParams.get("join"));
+    return json({ group: !!meta.owner && !!(await db.prepare("SELECT 1 AS x FROM users LIMIT 1").first()), given: !!invite, valid: !!invite && invite === meta.invite });
+  },
   async me({ db, need }) { return json(await meFor(db, await need(), await metaOf(db))); },
   async code({ req, need }) { await need(); return json({ code: codeFrom(req).match(/.{5}/g).join("-") }); },
   async board({ db, need }) {

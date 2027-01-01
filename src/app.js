@@ -37,7 +37,7 @@ const api = async (path, body) => {
   catch { throw Object.assign(new Error(NO_SIGNAL), { offline: true }); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 401) { me = null; saved.set("me", null); draw(); }
+    if (r.status === 401 && me) { me = null; saved.set("me", null); draw(); }
     throw Object.assign(new Error(data.error ?? "Something went wrong. Try again."), { status: r.status });
   }
   return data;
@@ -142,11 +142,16 @@ const colorOf = b => PARTS.find(p => b.i < p[2])[3];
 const SHOW = ["Show me on the rank board", "Everyone in the group sees your name and how far you are. You can turn this off at any time."];
 
 const Join = () => {
-  const invite = new URLSearchParams(location.search).get("join") ?? "";
+  const fromLink = new URLSearchParams(location.search).get("join");
+  if (fromLink) saved.set("invite", fromLink); // kept, so that it is still there when they come back later or open the app from the Home screen
+  const invite = fromLink ?? saved.get("invite", "");
+  const note = h("p", { className: "soft small", style: "margin:8px 0 0" }), ask = h("div", { hidden: true }, field("invite", "Invite link or code", { value: "", autocapitalize: "none", spellcheck: false }), note);
+  const needInvite = text => { note.textContent = text; ask.hidden = false; };
+  api("start?join=" + encodeURIComponent(invite)).then(r => { if (r.group && !r.valid) needInvite(r.given ? "The invite you opened isn't right, or it has been replaced. Ask your friend to send it again, then paste it here." : "Ask your friend for it, then paste it here. It's in their app under You."); }).catch(() => {});
   show(
     h("header", { className: "welcome" }, h("span", { className: "logo" }, ico("book", 34)), h("h1", {}, "Read Your Bible"), h("p", { className: "soft" }, "Read here, and every chapter is marked for you. 1,189 chapters, 66 books, King James Version.")),
-    h("section", { className: "glass" }, form(async f => enter(await api("join", { name: f.name.value, show: f.show.checked, invite, day: today() })),
-      field("name", "Your name", { maxLength: 24, autocomplete: "nickname", required: true }),
+    h("section", { className: "glass" }, form(async f => { try { enter(await api("join", { name: f.name.value, show: f.show.checked, invite: f.invite.value.trim() || invite, day: today() })); } catch (e) { if (e.status === 403 && ask.hidden) needInvite("Paste the link or code here."); throw e; } },
+      field("name", "Your name", { maxLength: 24, autocomplete: "nickname", required: true }), ask,
       checkbox({ name: "show" }, ...SHOW),
       h("button", { className: "main wide", type: "submit" }, "Start reading"))),
     h("details", { className: "glass fold" }, h("summary", {}, h("span", {}, "I already have a sign-in code"), ico("next", 20)),
@@ -289,7 +294,7 @@ const Me = () => {
     h("h2", { className: "label" }, "Friends"),
     h("section", { className: "glass list" },
       h("label", { className: "tap" }, ico("rank"), h("span", { className: "grow" }, "Show on rank board", h("small", {}, "Everyone in the group sees your name and how far you are")), sw),
-      tap("share", "Invite friends", "Anyone with the link can join your group", "next", invite),
+      tap("share", "Invite friends", "Send the link, or give them the code " + me.invite, "next", invite),
       me.owner && Group(act, fold)),
     h("h2", { className: "label" }, "Reading"),
     h("section", { className: "glass list" },

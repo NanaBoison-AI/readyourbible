@@ -3,7 +3,10 @@
 /* __EMBED__ */
 
 const ALL = 1189;
-const TEXT = "https://cdn.jsdelivr.net/gh/aruljohn/Bible-kjv@a9aa4e55afbb3e095f57e4b14cd1f22c5ee8d7c9/"; // King James Version, one file a book
+const TEXTS = { // one file a book, each fixed to one commit. Phones keep books for good, so a changed text needs a new name here
+  kjv: "https://cdn.jsdelivr.net/gh/aruljohn/Bible-kjv@a9aa4e55afbb3e095f57e4b14cd1f22c5ee8d7c9/", // King James Version
+  bsb: "https://cdn.jsdelivr.net/gh/NanaBoison-AI/readyourbible@6df74f00c5342f1542cf171eb5380da15b826d74/bsb/", // Berean Standard Bible, from the folder bsb in this repo
+};
 const FILES = "Genesis,Exodus,Leviticus,Numbers,Deuteronomy,Joshua,Judges,Ruth,1Samuel,2Samuel,1Kings,2Kings,1Chronicles,2Chronicles,Ezra,Nehemiah,Esther,Job,Psalms,Proverbs,Ecclesiastes,SongofSolomon,Isaiah,Jeremiah,Lamentations,Ezekiel,Daniel,Hosea,Joel,Amos,Obadiah,Jonah,Micah,Nahum,Habakkuk,Zephaniah,Haggai,Zechariah,Malachi,Matthew,Mark,Luke,John,Acts,Romans,1Corinthians,2Corinthians,Galatians,Ephesians,Philippians,Colossians,1Thessalonians,2Thessalonians,1Timothy,2Timothy,Titus,Philemon,Hebrews,James,1Peter,2Peter,1John,2John,3John,Jude,Revelation".split(",");
 const SIZES = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
 const MAX_PEOPLE = 500, MAX_GROUPS = 20; // people in a group, and groups for a person
@@ -219,9 +222,9 @@ const route = async (req, env) => {
     if (path === "/sw.js") return file(WORKER, "text/javascript; charset=utf-8");
     if (path === "/manifest.webmanifest") return file(MANIFEST, "application/manifest+json");
     if (path === "/icon-192.png" || path === "/icon-512.png") return file(png(path.includes("192") ? ICON192 : ICON512), "image/png", "public, max-age=604800");
-    const book = path.match(/^\/bible\/(\d{1,2})$/);
-    if (book && FILES[+book[1]]) {
-      const r = await fetch(TEXT + FILES[+book[1]] + ".json", { cf: { cacheEverything: true, cacheTtl: 2592000 } });
+    const book = path.match(/^\/bible\/(?:(bsb)\/)?(\d{1,2})$/); // with no name it is the King James Version
+    if (book && FILES[+book[2]]) {
+      const r = await fetch(TEXTS[book[1] ?? "kjv"] + FILES[+book[2]] + ".json", { cf: { cacheEverything: true, cacheTtl: 2592000 } });
       if (!r.ok) throw new Fail(502, "The Bible text didn't load. Try again.");
       return new Response(r.body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=2592000", ...SAFE } });
     }

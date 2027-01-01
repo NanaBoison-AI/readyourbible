@@ -1,6 +1,6 @@
 # Read Your Bible: guide for Claude Code
 
-A phone-first web app for reading the King James Version from Genesis to Revelation, alone or with friends. Reading a chapter in the app marks it, so progress is tracked automatically. Anyone can sign up. People can create groups, join several by invite, and each group has its own rank board.
+A phone-first web app for reading the King James Version or the Berean Standard Bible from Genesis to Revelation, alone or with friends. Reading a chapter in the app marks it, so progress is tracked automatically. Anyone can sign up. People can create groups, join several by invite, and each group has its own rank board.
 
 - **Live:** https://readyourbible.nanaboison-ai.workers.dev
 - **Repo:** https://github.com/NanaBoison-AI/readyourbible (public)
@@ -42,6 +42,7 @@ Notes:
 | `src/page.html` | The HTML shell: `<main id="view">`, the tab bar, the toast |
 | `src/sw.js` | Service worker for offline use |
 | `src/icon-192.png`, `src/icon-512.png` | App icons |
+| `bsb/` | The Berean Standard Bible, one file for each book. `bsb/README.md` says where it is from |
 | `build.mjs` | Embeds all of the above in `worker.js`, and holds the web manifest |
 | `worker.js` | Build output, and what Cloudflare runs |
 | `test.mjs` | Tests against the built Worker |
@@ -59,6 +60,14 @@ All progress uses one number for each chapter, in Bible order:
 - There are 66 books and 1,189 chapters: 929 in the Old Testament and 260 in the New.
 - `SIZES` (chapters in each book) is in both `server.js` and `app.js`, and the two must match. `FILES` in `server.js` has the same order.
 - Never reorder or renumber anything here. Saved progress would point at the wrong chapters.
+
+### Translations
+
+The King James Version (`kjv`, the default) and the Berean Standard Bible (`bsb`), both in the public domain. They have the same chapters, so progress counts for either. The switch is on the chapter page, and the choice is kept on the phone, as `text` in `localStorage`.
+
+- `TEXTS` in `server.js` holds where each text comes from, fixed to one commit. The BSB comes from `bsb/` in this repo through jsDelivr, so editing those files changes nothing until the commit in `TEXTS` changes.
+- Phones keep books for good by address. A corrected text needs a new address, or readers keep the old one.
+- 16 verses are empty in the BSB, such as Mark 9:44. The app says so in their place.
 
 ### Progress
 
@@ -151,7 +160,7 @@ Every POST must come from the same origin with a JSON content type, and is limit
 | `POST /api/signout` | Anyone | Clears the cookie |
 | `POST /api/leave` | Member | Deletes the person and all their progress |
 | `GET /w/<key>` | Anyone with the key | Read-only counts for the widget |
-| `GET /bible/<0-65>` | Anyone | One book as JSON, passed through from jsDelivr |
+| `GET /bible/<0-65>` and `GET /bible/bsb/<0-65>` | Anyone | One book as JSON, KJV or BSB, passed through from jsDelivr |
 
 To add a route, add a function to `GETS` or `POSTS`. Call `await need()` first if it needs a signed-in reader.
 
@@ -228,7 +237,7 @@ Cloudflare Workers Builds is connected to `main` and runs `npx wrangler deploy`.
 ## Known limits
 
 - A lost sign-in code means a lost account.
-- King James Version only. Most modern translations need a licence. To add another public-domain text, first check that its chapters match the index.
+- Two translations only. Most modern translations need a licence. To add another public-domain text, first check that its chapters match the index.
 - Progress from other Bible apps, such as YouVersion, can't be read.
 - No reminders or notifications.
 - No rate limits beyond Cloudflare's own. Codes are long enough that guessing isn't practical.
@@ -240,6 +249,5 @@ Cloudflare Workers Builds is connected to `main` and runs `npx wrangler deploy`.
 Ask the owner before starting any of these:
 
 - Daily reminders
-- Another public-domain translation
 - Reading streaks, built from `log`
 - Browser tests in the repo

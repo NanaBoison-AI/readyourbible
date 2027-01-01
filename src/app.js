@@ -110,10 +110,13 @@ const update = data => { me = data; queue.forEach(applyMark); keep(); }; // a ne
 const enter = data => { session++; me = data; queue = []; keep(); history.replaceState(null, "", saved.get("invite", "") ? "/#/join" : "/#/"); draw(); };
 const forget = () => { session++; me = null; queue = []; saved.clear(); history.replaceState(null, "", "/#/"); draw(); };
 
+const TEXTS = { kjv: ["KJV", "King James Version", "/bible/"], bsb: ["BSB", "Berean Standard Bible", "/bible/bsb/"] }; // the same chapters in both, so progress counts for either
+const textNow = () => { const v = saved.get("text", "kjv"); return Object.hasOwn(TEXTS, v) ? v : "kjv"; };
 const textCache = new Map();
-const textOf = async i => {
+const textOf = async (book, v = textNow()) => {
+  const i = TEXTS[v][2] + book;
   if (textCache.has(i)) return textCache.get(i);
-  const r = await fetch("/bible/" + i).catch(() => null);
+  const r = await fetch(i).catch(() => null);
   if (!r?.ok) throw new Error(r ? "This chapter didn't load. Try again." : "No connection, and this book isn't saved on your phone yet.");
   const t = await r.json(); textCache.set(i, t); return t;
 };
@@ -150,7 +153,7 @@ const Join = () => {
     else { good = ""; saved.set("invite", ""); note.textContent = "The invite you opened isn't right, or it has been replaced. You can start reading now, and join the group later with a new link."; note.hidden = false; }
   }).catch(() => {});
   show(
-    h("header", { className: "welcome" }, h("span", { className: "logo" }, ico("book", 34)), h("h1", {}, "Read Your Bible"), h("p", { className: "soft" }, "Read here, and every chapter is marked for you. 1,189 chapters, 66 books, King James Version.")),
+    h("header", { className: "welcome" }, h("span", { className: "logo" }, ico("book", 34)), h("h1", {}, "Read Your Bible"), h("p", { className: "soft" }, "Read here, and every chapter is marked for you. 1,189 chapters, 66 books, in the King James Version or modern English.")),
     invited,
     h("section", { className: "glass" }, form(async f => { const data = await api("join", { name: f.name.value, invite: good, day: today() }); saved.set("invite", ""); enter(data); },
       field("name", "Your name", { maxLength: 24, autocomplete: "nickname", required: true }), note,
@@ -232,17 +235,23 @@ const Chapter = async (bi, c) => {
       h("div", { className: "two" }, i > 0 && h("a", { className: "button", href: linkOf(i - 1) }, "Previous"),
         was ? h("button", { onclick: () => { mark({ remove: [i] }); foot(); } }, "Mark as not read") : h("button", { onclick: () => { mark({ add: [i] }); go("#/"); } }, "Done for now"))].filter(Boolean));
   };
+  const load = async () => { // switching the translation changes only the words
+    const v = textNow(), stale = () => location.hash !== here || !body.isConnected || v !== textNow();
+    texts.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x.value === v));
+    try {
+      const t = await textOf(bi, v);
+      if (stale()) return;
+      body.replaceChildren(...t.chapters[c - 1].verses.map(x => h("p", {}, h("sup", {}, x.verse), x.text || h("span", { className: "soft left-out" }, "The " + TEXTS[v][1] + " leaves this verse out."))));
+      if (!end.isConnected) { foot(); view.append(end); }
+      if (c > b.size - 3 && bi < 65) textOf(bi + 1, v).catch(() => {}); // the next book is ready before it is needed
+    } catch (e) {
+      if (!stale()) { end.remove(); body.replaceChildren(h("p", {}, e.message), h("button", { onclick: load }, "Try again")); }
+    }
+  };
+  const texts = h("div", { className: "switch texts", role: "group", "aria-label": "Translation" }, Object.entries(TEXTS).map(([v, [short, name]]) => h("button", { value: v, "aria-label": short + ", " + name, onclick: () => { if (v === textNow()) return; saved.set("text", v); toast(name); load(); } }, short)));
   show(h("div", { className: "top stick" }, h("a", { className: "round", href: "#/book/" + bi, "aria-label": "Chapters of " + b.name }, ico("back")), h("b", {}, refOf(i)), h("button", { className: "round", onclick: resize, "aria-label": "Change text size" }, "Aa"), light),
-    h("h1", { className: "ref" }, refOf(i), isRead(i) ? h("span", { className: "chip on" }, "Read") : null), body);
-  try {
-    const t = await textOf(bi);
-    if (location.hash !== here) return;
-    body.replaceChildren(...t.chapters[c - 1].verses.map(v => h("p", {}, h("sup", {}, v.verse), v.text)));
-    foot(); view.append(end);
-    if (c > b.size - 3 && bi < 65) textOf(bi + 1).catch(() => {}); // the next book is ready before it is needed
-  } catch (e) {
-    if (location.hash === here) body.replaceChildren(h("p", {}, e.message), h("button", { onclick: () => Chapter(bi, c) }, "Try again"));
-  }
+    h("h1", { className: "ref" }, refOf(i), isRead(i) ? h("span", { className: "chip on" }, "Read") : null), texts, body);
+  await load();
 };
 
 const groupsOf = () => me?.groups ?? []; // missing in what an older version of the app saved
@@ -344,9 +353,9 @@ const Me = () => {
   const fill = () => chap.replaceChildren(...Array.from({ length: BOOKS[pick.value].size }, (_, k) => h("option", { value: k + 1 }, k + 1)));
   pick.addEventListener("change", fill); fill();
 
-  const offText = h("small", {}, "Read with no connection"), offline = tap("save", "Save the whole Bible", "", "next", async () => {
-    offline.disabled = true;
-    try { for (let i = 0; i < 66; i++) { offText.textContent = "Saving " + (i + 1) + " of 66"; await textOf(i); } offText.textContent = "Saved on this phone"; } catch (e) { offText.textContent = "Read with no connection"; toast(e.message); }
+  const offText = h("small", {}, "Read with no connection"), offline = tap("save", "Save the whole Bible (" + TEXTS[textNow()][0] + ")", "", "next", async () => {
+    offline.disabled = true; const v = textNow();
+    try { for (let i = 0; i < 66; i++) { offText.textContent = "Saving " + (i + 1) + " of 66"; await textOf(i, v); } offText.textContent = "Saved on this phone"; } catch (e) { offText.textContent = "Read with no connection"; toast(e.message); }
     offline.disabled = false; });
   offline.querySelector("small").replaceWith(offText);
 

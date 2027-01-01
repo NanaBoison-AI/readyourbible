@@ -1,8 +1,8 @@
 // Runs worker.js in Cloudflare's own local runtime with a real D1, and tries it as 3 people would.
-import { Miniflare } from "miniflare";
+import { Miniflare, Response } from "miniflare";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const mf = new Miniflare({ modules: true, script: readFileSync("worker.js", "utf8"), d1Databases: ["DB"], compatibilityDate: "2026-01-01" });
+const mf = new Miniflare({ modules: true, script: readFileSync("worker.js", "utf8"), d1Databases: ["DB"], compatibilityDate: "2026-01-01", outboundService: r => new Response(JSON.stringify({ from: r.url })) });
 const O = "https://app.test", day = new Date().toISOString().slice(0, 10);
 const call = async (path, { body, who, origin = O } = {}) => {
   const r = await mf.dispatchFetch(O + path, { method: body ? "POST" : "GET", headers: { ...(body ? { "Content-Type": "application/json", Origin: origin } : {}), ...(who ? { Cookie: "reader=" + who } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -13,6 +13,10 @@ const post = (p, body, who, origin) => call("/api/" + p, { body: { day, ...body 
 let n = 0; const ok = (name, v) => { assert.ok(v, name); n++; };
 
 ok("page", (await call("/")).s === 200);
+const src = f => readFileSync("src/" + f, "utf8"), files = src("server.js").match(/const FILES = "(.*?)"/)[1].split(","), sizes = JSON.parse(src("server.js").match(/const SIZES = (\[.*?\])/)[1]);
+ok("both translations load", /Bible-kjv@\w{40}\/1Samuel\.json$/.test((await call("/bible/8")).d.from) && /readyourbible@\w{40}\/bsb\/1Samuel\.json$/.test((await call("/bible/bsb/8")).d.from));
+ok("no other books or translations", (await call("/bible/66")).s === 404 && (await call("/bible/bsb/66")).s === 404 && (await call("/bible/niv/0")).s === 404);
+ok("the BSB has the same 1,189 chapters", files.every((f, i) => { const { chapters } = JSON.parse(readFileSync("bsb/" + f + ".json", "utf8")); return chapters.length === sizes[i] && chapters.every((c, k) => c.chapter === String(k + 1) && c.verses.length && c.verses.every((v, j) => v.verse === String(j + 1))); }));
 ok("signed out", (await get("me")).s === 401);
 const a = await post("join", { name: " Ama  B ", day: "2026-12-31" }); ok("anyone signs up with no invite", a.s === 200 && a.d.name === "Ama B" && a.d.groups.length === 0);
 ok("after the 20th: next month", a.d.month === "2027-01" && a.d.length === 1);

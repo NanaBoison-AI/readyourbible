@@ -39,6 +39,7 @@ Notes:
 | `src/server.js` | The Worker: routes, API, database, security headers |
 | `src/app.js` | The whole front end: state, offline queue, all screens, hash router |
 | `src/style.css` | All styles and design tokens |
+| `src/stories.txt` | The stories: `# Book`, then a line for each story, such as `1-3 Creation & the fall of man` |
 | `src/page.html` | The HTML shell: `<main id="view">`, the tab bar, the toast |
 | `src/sw.js` | Service worker for offline use |
 | `src/icon-192.png`, `src/icon-512.png` | App icons |
@@ -68,6 +69,10 @@ The King James Version (`kjv`, the default) and the Berean Standard Bible (`bsb`
 - `TEXTS` in `server.js` holds where each text comes from, fixed to one commit. The BSB comes from `bsb/` in this repo through jsDelivr, so editing those files changes nothing until the commit in `TEXTS` changes.
 - Phones keep books for good by address. A corrected text needs a new address, or readers keep the old one.
 - 16 verses are empty in the BSB, such as Mark 9:44. The app says so in their place.
+
+### Stories
+
+`src/stories.txt` divides the whole Bible into stories, in Bible order. They are whole chapters within one book, and two stories in a row can share chapters. `build.mjs` puts them in `app.js` as `STORIES` and stops if a chapter has no story. They are only a view: progress is still by chapter, so a shared chapter counts in both. Story numbers can change when the file does, so never save them.
 
 ### Progress
 
@@ -170,9 +175,9 @@ Plain JavaScript with no framework and no build step beyond embedding.
 
 - `h(tag, props, ...children)` makes elements. `p` sets the CSS variable `--p` (a share from 0 to 1) and `c` sets `--c` (a color). Text always goes in as text, never as HTML, so names can't inject markup. Keep it that way.
 - `ico(name)` draws an icon from `ICONS`, and `bar(part, whole)` draws a progress bar.
-- Home shows the books by section or all in one list. The choice is kept on the phone, as `books` in `localStorage`.
+- Home shows the books by section, all in one list, or as stories. The choice is kept on the phone, as `books` in `localStorage`.
 - `show(...)` replaces the screen. `draw()` is the router.
-- Routes: `#/` (Home), `#/book/<0-65>`, `#/read/<0-65>/<chapter from 1>`, `#/groups`, `#/groups/<id>`, `#/groups/new`, `#/join` (an opened invite, asks before joining) and `#/me`. `#/board` still opens the groups. Signed-out visitors always see `Join`.
+- Routes: `#/` (Home), `#/book/<0-65>`, `#/story/<number>`, `#/read/<0-65>/<chapter from 1>`, `#/groups`, `#/groups/<id>`, `#/groups/new`, `#/join` (an opened invite, asks before joining) and `#/me`. `#/board` still opens the groups. Signed-out visitors always see `Join`.
 
 ### State and offline use
 

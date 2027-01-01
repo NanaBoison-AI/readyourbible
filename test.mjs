@@ -17,6 +17,8 @@ const src = f => readFileSync("src/" + f, "utf8"), files = src("server.js").matc
 ok("both translations load", /Bible-kjv@\w{40}\/1Samuel\.json$/.test((await call("/bible/8")).d.from) && /readyourbible@\w{40}\/bsb\/1Samuel\.json$/.test((await call("/bible/bsb/8")).d.from));
 ok("no other books or translations", (await call("/bible/66")).s === 404 && (await call("/bible/bsb/66")).s === 404 && (await call("/bible/niv/0")).s === 404);
 ok("the BSB has the same 1,189 chapters", files.every((f, i) => { const { chapters } = JSON.parse(readFileSync("bsb/" + f + ".json", "utf8")); return chapters.length === sizes[i] && chapters.every((c, k) => c.chapter === String(k + 1) && c.verses.length && c.verses.every((v, j) => v.verse === String(j + 1))); }));
+const stories = JSON.parse((await call("/app.js")).d.match(/const STORIES = \((\[\[.*?\]\])\)\.map/)[1]), told = new Set(stories.flatMap(([a, z]) => Array.from({ length: z - a + 1 }, (_, k) => a + k)));
+ok("every chapter is in a story", told.size === 1189 && stories.every(([a, z, t], i) => a >= 0 && z <= 1188 && t && (!i || a >= stories[i - 1][0])));
 ok("signed out", (await get("me")).s === 401);
 const a = await post("join", { name: " Ama  B ", day: "2026-12-31" }); ok("anyone signs up with no invite", a.s === 200 && a.d.name === "Ama B" && a.d.groups.length === 0);
 ok("after the 20th: next month", a.d.month === "2027-01" && a.d.length === 1);

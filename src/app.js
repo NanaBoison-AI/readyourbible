@@ -4,8 +4,10 @@ const SIZES = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,
 let sum = 0;
 const BOOKS = NAMES.map((name, i) => ({ i, name, size: SIZES[i], from: (sum += SIZES[i]) - SIZES[i] }));
 const ALL = sum;
+const STORIES = (/* __STORIES__ */ []).map(([a, z, name], i) => ({ i, name, a, from: a, size: z - a + 1 })); // from src/stories.txt, put in by build.mjs. Stories can share a chapter
 const placeOf = i => { const b = BOOKS.findLast(b => b.from <= i); return { b, c: i - b.from + 1 }; };
 const refOf = i => { const { b, c } = placeOf(i); return (b.name === "Psalms" ? "Psalm" : b.name) + " " + c; };
+const spanOf = s => { const { b, c } = placeOf(s.from); return s.size === 1 ? refOf(s.from) : b.name + " " + c + "\u2013" + (c + s.size - 1); }; // "Genesis 1–3"
 const linkOf = i => { const { b, c } = placeOf(i); return "#/read/" + b.i + "/" + c; };
 
 // Saved on the phone, so that the app opens with no signal
@@ -187,13 +189,18 @@ const Home = () => {
     h("p", {}, h("b", {}, n.toLocaleString("en")), h("span", {}, share(n, all) + "% read")), bar(n, all),
     h("p", { className: "left" }, h("b", {}, (all - n).toLocaleString("en")), h("span", {}, 100 - share(n, all) + "% left")));
   const list = h("div");
-  const byPart = () => PARTS.map(([name, a, z, color]) => { const books = BOOKS.slice(a, z), size = books.reduce((s, b) => s + b.size, 0), r = books.reduce((s, b) => s + readIn(b), 0);
-      return h("details", { className: "glass fold part", c: color, open: openPart ? openPart === name : here && here.i >= a && here.i < z, ontoggle: e => { if (e.target.open) { document.querySelectorAll(".part[open]").forEach(x => { if (x !== e.target) x.open = false; }); } } },
-        h("summary", { onclick: e => { openPart = e.currentTarget.parentNode.open ? "" : name; } }, h("span", { className: "grow" }, h("span", { className: "line" }, h("b", {}, name), h("span", { className: "soft num" }, share(r, size) + "%")), bar(r, size)), ico("next", 20)),
-        h("div", { className: "tiles" }, books.map(b => { const k = readIn(b); return h("a", { href: "#/book/" + b.i, className: k === b.size ? "tile full" : "tile" }, h("b", {}, b.name), h("span", { className: "num" }, k === b.size ? "Read" : k + " of " + b.size), bar(k, b.size)); }))); });
+  const byPart = inside => PARTS.map(([name, a, z, color]) => { const books = BOOKS.slice(a, z), size = books.reduce((s, b) => s + b.size, 0), r = books.reduce((s, b) => s + readIn(b), 0);
+    return h("details", { className: "glass fold part", c: color, open: openPart ? openPart === name : here && here.i >= a && here.i < z, ontoggle: e => { if (e.target.open) { document.querySelectorAll(".part[open]").forEach(x => { if (x !== e.target) x.open = false; }); } } },
+      h("summary", { onclick: e => { openPart = e.currentTarget.parentNode.open ? "" : name; } }, h("span", { className: "grow" }, h("span", { className: "line" }, h("b", {}, name), h("span", { className: "soft num" }, share(r, size) + "%")), bar(r, size)), ico("next", 20)),
+      inside(books)); });
+  const tiles = books => h("div", { className: "tiles" }, books.map(b => { const k = readIn(b); return h("a", { href: "#/book/" + b.i, className: k === b.size ? "tile full" : "tile" }, h("b", {}, b.name), h("span", { className: "num" }, k === b.size ? "Read" : k + " of " + b.size), bar(k, b.size)); }));
+  const tales = books => { const from = books[0].from, last = books.at(-1), to = last.from + last.size;
+    return h("div", { className: "books" }, STORIES.filter(s => s.a >= from && s.a < to).map(s => { const k = readIn(s), full = k === s.size;
+      return h("a", { href: "#/story/" + s.i, className: full ? "full" : "" }, h("span", { className: "grow" }, h("b", {}, s.name), h("span", { className: "line soft small num" }, h("span", {}, spanOf(s)), h("span", {}, full ? "Read" : k + " of " + s.size)), bar(k, s.size)), ico(full ? "check" : "next", 20)); })); };
   const allBooks = () => h("section", { className: "glass list books" }, BOOKS.map(b => { const k = readIn(b), full = k === b.size;
     return h("a", { href: "#/book/" + b.i, c: colorOf(b), className: full ? "full" : "" }, h("span", { className: "grow" }, h("span", { className: "line" }, h("b", {}, b.name), h("span", { className: "soft num" }, full ? "Read" : k + " of " + b.size)), bar(k, b.size)), ico(full ? "check" : "next", 20)); }));
-  const fill = () => { const all = saved.get("books", "parts") === "all"; list.replaceChildren(...[all ? allBooks() : byPart()].flat()); view.querySelectorAll(".switch button").forEach(x => x.setAttribute("aria-pressed", (x.value === "all") === all)); };
+  const fill = () => { const views = { parts: () => byPart(tiles), all: allBooks, stories: () => byPart(tales) }, on = Object.hasOwn(views, saved.get("books", "parts")) ? saved.get("books", "parts") : "parts";
+    list.replaceChildren(...[views[on]()].flat()); view.querySelectorAll(".switch button").forEach(x => x.setAttribute("aria-pressed", x.value === on)); };
   show(
     h("header", { className: "hello" }, h("h1", {}, "Read Your Bible"), h("span", { className: "chip" }, f.chip)),
     h("section", { className: "hero" },
@@ -202,7 +209,7 @@ const Home = () => {
       f.next >= 0 && h("div", { className: "today" }, h("span", {}, f.pace), f.goal ? bar(Math.min(f.t, f.goal), f.goal) : null),
       f.skipped < f.next && f.skipped >= 0 && h("a", { className: "skipped", href: linkOf(f.skipped) }, "Go back to " + refOf(f.skipped))),
     h("section", { className: "sums" }, sum("Chapters", f.n, ALL, "#f4ce23"), sum("Books", f.books, 66, "#a5ddfe")),
-    h("div", { className: "switch", role: "group", "aria-label": "Show the books" }, [["parts", "By section"], ["all", "All books"]].map(([v, name]) => h("button", { value: v, onclick: () => { saved.set("books", v); fill(); } }, name))),
+    h("div", { className: "switch", role: "group", "aria-label": "Show the books" }, [["parts", "By section"], ["all", "All books"], ["stories", "Stories"]].map(([v, name]) => h("button", { value: v, onclick: () => { saved.set("books", v); fill(); } }, name))),
     list);
   fill();
 };
@@ -217,10 +224,21 @@ const Book = i => {
       h("button", { className: "wide", onclick: () => { mark(full ? { remove: all } : { add: all.filter(x => !isRead(x)) }); Book(i); } }, full ? "Mark " + b.name + " as not read" : "Mark all of " + b.name + " as read")));
 };
 
+const Story = i => {
+  const s = STORIES[i]; if (!s) return go("#/");
+  const k = readIn(s), full = k === s.size, all = Array.from({ length: s.size }, (_, k) => s.from + k), next = all.find(x => !isRead(x)) ?? s.from, after = STORIES[i + 1];
+  show(h("div", { className: "top" }, h("a", { className: "round", href: "#/", "aria-label": "All stories" }, ico("back"))),
+    h("section", { className: "glass", c: colorOf(placeOf(s.from).b) }, h("h1", {}, s.name), h("p", { className: "soft num", style: "margin:6px 0 12px" }, spanOf(s) + ". " + k + " of " + count(s.size, "chapter") + " read"), bar(k, s.size),
+      h("div", { className: "chapters" }, all.map(x => h("a", { href: linkOf(x), className: isRead(x) ? "is" : "", "aria-label": refOf(x) + (isRead(x) ? ", read" : "") }, placeOf(x).c))),
+      h("a", { className: "button main wide", href: linkOf(next) }, (full ? "Read again: " : "Read ") + refOf(next)),
+      !full && h("button", { className: "wide", style: "margin-top:10px", onclick: () => { mark({ add: all.filter(x => !isRead(x)) }); Story(i); } }, "Mark this story as read")),
+    after && h("a", { className: "glass after", href: "#/story/" + after.i }, h("span", { className: "grow" }, h("span", { className: "soft small" }, "Next story"), h("b", {}, after.name), h("span", { className: "soft small num" }, spanOf(after))), ico("next", 20)));
+};
+
 const paper = on => { document.documentElement.classList.toggle("paper", on); };
 const Chapter = async (bi, c) => {
   const b = BOOKS[bi]; if (!b || !(c >= 1 && c <= b.size)) return go("#/");
-  const i = b.from + c - 1, here = location.hash, sizes = [17, 19, 22, 26], body = h("div", { className: "text" }, h("p", { className: "soft" }, "Loading"));
+  const i = b.from + c - 1, s = STORIES[inStory], tale = s && i >= s.from && i < s.from + s.size ? s : null, here = location.hash, sizes = [17, 19, 22, 26], body = h("div", { className: "text" }, h("p", { className: "soft" }, "Loading"));
   const setSize = s => document.documentElement.style.setProperty("--size", s + "px");
   setSize(saved.get("size", 19)); paper(saved.get("paper", false));
   const resize = () => { const s = sizes[(sizes.indexOf(saved.get("size", 19)) + 1) % sizes.length]; saved.set("size", s); setSize(s); };
@@ -249,7 +267,7 @@ const Chapter = async (bi, c) => {
     }
   };
   const texts = h("div", { className: "switch texts", role: "group", "aria-label": "Translation" }, Object.entries(TEXTS).map(([v, [short, name]]) => h("button", { value: v, "aria-label": short + ", " + name, onclick: () => { if (v === textNow()) return; saved.set("text", v); toast(name); load(); } }, short)));
-  show(h("div", { className: "top stick" }, h("a", { className: "round", href: "#/book/" + bi, "aria-label": "Chapters of " + b.name }, ico("back")), h("b", {}, refOf(i)), h("button", { className: "round", onclick: resize, "aria-label": "Change text size" }, "Aa"), light),
+  show(h("div", { className: "top stick" }, h("a", { className: "round", href: tale ? "#/story/" + tale.i : "#/book/" + bi, "aria-label": tale ? "Back to " + tale.name : "Chapters of " + b.name }, ico("back")), h("b", {}, refOf(i)), h("button", { className: "round", onclick: resize, "aria-label": "Change text size" }, "Aa"), light),
     h("h1", { className: "ref" }, refOf(i), isRead(i) ? h("span", { className: "chip on" }, "Read") : null), texts, body);
   await load();
 };
@@ -393,15 +411,17 @@ const Plan = () => {
 };
 
 const go = hash => { if (location.hash === hash) draw(); else location.hash = hash; };
+let inStory = -1; // the story that the reader came from, so that a chapter leads back to it
 let was = "", homeAt = 0; // the page before, and how far down Home was, so that the way back from a book leads to the same place
 const draw = (top = true) => {
-  const [, page = "", a, c] = location.hash.split("/"), back = was === "book" && !page;
-  if (top) { if (!was && page === "book") homeAt = scrollY; was = page; }
+  const [, page = "", a, c] = location.hash.split("/"), inner = p => p === "book" || p === "story", back = inner(was) && !page;
+  if (page !== "read") inStory = page === "story" ? +a : -1;
+  if (top) { if (!was && inner(page)) homeAt = scrollY; was = page; }
   $("#tabs").hidden = !me || page === "read";
   if (page !== "read") paper(false);
   const tab = ["groups", "board", "join"].includes(page) ? "#/groups" : page === "me" ? "#/me" : "#/";
   document.querySelectorAll("#tabs a").forEach(x => (x.getAttribute("href") === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
-  if (!me) Join(); else if (page === "read") Chapter(+a, +c); else if (page === "book") Book(+a); else if (page === "join") Invited(); else if (page === "groups" || page === "board") Groups(a); else if (page === "me") Me(); else Home();
+  if (!me) Join(); else if (page === "read") Chapter(+a, +c); else if (page === "book") Book(+a); else if (page === "story") Story(+a); else if (page === "join") Invited(); else if (page === "groups" || page === "board") Groups(a); else if (page === "me") Me(); else Home();
   if (top) { scrollTo(0, back ? homeAt : 0); view.focus({ preventScroll: true }); }
 };
 addEventListener("hashchange", () => draw());

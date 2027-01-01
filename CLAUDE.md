@@ -161,6 +161,7 @@ Plain JavaScript with no framework and no build step beyond embedding.
 
 - `h(tag, props, ...children)` makes elements. `p` sets the CSS variable `--p` (a share from 0 to 1) and `c` sets `--c` (a color). Text always goes in as text, never as HTML, so names can't inject markup. Keep it that way.
 - `ico(name)` draws an icon from `ICONS`, and `bar(part, whole)` draws a progress bar.
+- Home shows the books by section or all in one list. The choice is kept on the phone, as `books` in `localStorage`.
 - `show(...)` replaces the screen. `draw()` is the router.
 - Routes: `#/` (Home), `#/book/<0-65>`, `#/read/<0-65>/<chapter from 1>`, `#/groups`, `#/groups/<id>`, `#/groups/new`, `#/join` (an opened invite, asks before joining) and `#/me`. `#/board` still opens the groups. Signed-out visitors always see `Join`.
 

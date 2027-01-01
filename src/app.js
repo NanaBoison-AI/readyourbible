@@ -183,6 +183,14 @@ const Home = () => {
   const sum = (name, n, all, color) => h("div", { className: "glass sum", c: color }, h("h2", {}, name),
     h("p", {}, h("b", {}, n.toLocaleString("en")), h("span", {}, share(n, all) + "% read")), bar(n, all),
     h("p", { className: "left" }, h("b", {}, (all - n).toLocaleString("en")), h("span", {}, 100 - share(n, all) + "% left")));
+  const list = h("div");
+  const byPart = () => PARTS.map(([name, a, z, color]) => { const books = BOOKS.slice(a, z), size = books.reduce((s, b) => s + b.size, 0), r = books.reduce((s, b) => s + readIn(b), 0);
+      return h("details", { className: "glass fold part", c: color, open: openPart ? openPart === name : here && here.i >= a && here.i < z, ontoggle: e => { if (e.target.open) { document.querySelectorAll(".part[open]").forEach(x => { if (x !== e.target) x.open = false; }); } } },
+        h("summary", { onclick: e => { openPart = e.currentTarget.parentNode.open ? "" : name; } }, h("span", { className: "grow" }, h("span", { className: "line" }, h("b", {}, name), h("span", { className: "soft num" }, share(r, size) + "%")), bar(r, size)), ico("next", 20)),
+        h("div", { className: "tiles" }, books.map(b => { const k = readIn(b); return h("a", { href: "#/book/" + b.i, className: k === b.size ? "tile full" : "tile" }, h("b", {}, b.name), h("span", { className: "num" }, k === b.size ? "Read" : k + " of " + b.size), bar(k, b.size)); }))); });
+  const allBooks = () => h("section", { className: "glass list books" }, BOOKS.map(b => { const k = readIn(b), full = k === b.size;
+    return h("a", { href: "#/book/" + b.i, c: colorOf(b), className: full ? "full" : "" }, h("span", { className: "grow" }, h("span", { className: "line" }, h("b", {}, b.name), h("span", { className: "soft num" }, full ? "Read" : k + " of " + b.size)), bar(k, b.size)), ico(full ? "check" : "next", 20)); }));
+  const fill = () => { const all = saved.get("books", "parts") === "all"; list.replaceChildren(...[all ? allBooks() : byPart()].flat()); view.querySelectorAll(".switch button").forEach(x => x.setAttribute("aria-pressed", (x.value === "all") === all)); };
   show(
     h("header", { className: "hello" }, h("h1", {}, "Read Your Bible"), h("span", { className: "chip" }, f.chip)),
     h("section", { className: "hero" },
@@ -191,10 +199,9 @@ const Home = () => {
       f.next >= 0 && h("div", { className: "today" }, h("span", {}, f.pace), f.goal ? bar(Math.min(f.t, f.goal), f.goal) : null),
       f.skipped < f.next && f.skipped >= 0 && h("a", { className: "skipped", href: linkOf(f.skipped) }, "Go back to " + refOf(f.skipped))),
     h("section", { className: "sums" }, sum("Chapters", f.n, ALL, "#f4ce23"), sum("Books", f.books, 66, "#a5ddfe")),
-    PARTS.map(([name, a, z, color]) => { const books = BOOKS.slice(a, z), size = books.reduce((s, b) => s + b.size, 0), r = books.reduce((s, b) => s + readIn(b), 0);
-      return h("details", { className: "glass fold part", c: color, open: openPart ? openPart === name : here && here.i >= a && here.i < z, ontoggle: e => { if (e.target.open) { document.querySelectorAll(".part[open]").forEach(x => { if (x !== e.target) x.open = false; }); } } },
-        h("summary", { onclick: e => { openPart = e.currentTarget.parentNode.open ? "" : name; } }, h("span", { className: "grow" }, h("span", { className: "line" }, h("b", {}, name), h("span", { className: "soft num" }, share(r, size) + "%")), bar(r, size)), ico("next", 20)),
-        h("div", { className: "tiles" }, books.map(b => { const k = readIn(b); return h("a", { href: "#/book/" + b.i, className: k === b.size ? "tile full" : "tile" }, h("b", {}, b.name), h("span", { className: "num" }, k === b.size ? "Read" : k + " of " + b.size), bar(k, b.size)); }))); }));
+    h("div", { className: "switch", role: "group", "aria-label": "Show the books" }, [["parts", "By section"], ["all", "All books"]].map(([v, name]) => h("button", { value: v, onclick: () => { saved.set("books", v); fill(); } }, name))),
+    list);
+  fill();
 };
 let openPart = "";
 
@@ -377,14 +384,16 @@ const Plan = () => {
 };
 
 const go = hash => { if (location.hash === hash) draw(); else location.hash = hash; };
+let was = "", homeAt = 0; // the page before, and how far down Home was, so that the way back from a book leads to the same place
 const draw = (top = true) => {
-  const [, page, a, c] = location.hash.split("/");
+  const [, page = "", a, c] = location.hash.split("/"), back = was === "book" && !page;
+  if (top) { if (!was && page === "book") homeAt = scrollY; was = page; }
   $("#tabs").hidden = !me || page === "read";
   if (page !== "read") paper(false);
   const tab = ["groups", "board", "join"].includes(page) ? "#/groups" : page === "me" ? "#/me" : "#/";
   document.querySelectorAll("#tabs a").forEach(x => (x.getAttribute("href") === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
   if (!me) Join(); else if (page === "read") Chapter(+a, +c); else if (page === "book") Book(+a); else if (page === "join") Invited(); else if (page === "groups" || page === "board") Groups(a); else if (page === "me") Me(); else Home();
-  if (top) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
+  if (top) { scrollTo(0, back ? homeAt : 0); view.focus({ preventScroll: true }); }
 };
 addEventListener("hashchange", () => draw());
 addEventListener("online", refresh);

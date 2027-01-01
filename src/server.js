@@ -1,4 +1,4 @@
-// Bible in a Month: one Cloudflare Worker with one D1 database, bound as DB.
+// Read Your Bible: one Cloudflare Worker with one D1 database, bound as DB.
 // The tables are made on the first request. The page, its code and its style are put in by build.mjs.
 /* __EMBED__ */
 

@@ -126,7 +126,7 @@ const SHOW = ["Show me on the rank board", "Everyone in the group sees your name
 const Join = () => {
   const invite = new URLSearchParams(location.search).get("join") ?? "";
   show(
-    h("h1", {}, "Genesis to Revelation in one month"),
+    h("h1", {}, "Read Your Bible"),
     h("p", { className: "soft", style: "margin-top:14px" }, "Read here, and every chapter is marked for you. 1,189 chapters, 66 books, King James Version."),
     form(async f => enter(await api("join", { name: f.name.value, show: f.show.checked, invite, day: today() })),
       field("name", "Your name", { maxLength: 24, autocomplete: "nickname", required: true }),
@@ -190,7 +190,7 @@ const Chapter = async (bi, c) => {
 const inviteLink = () => location.origin + "/?join=" + me.invite;
 const copy = async (text, said) => { try { await navigator.clipboard.writeText(text); toast(said); } catch { prompt("Copy this:", text); } };
 const invite = async () => {
-  const data = { title: "Bible in a Month", text: "Read the Bible with me, Genesis to Revelation in " + monthName(me.month) + ".", url: inviteLink() };
+  const data = { title: "Read Your Bible", text: "Join me on Read Your Bible. We are reading the whole Bible in " + monthName(me.month) + ".", url: inviteLink() };
   if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e.name === "AbortError") return; } }
   copy(inviteLink(), "Invite link copied");
 };

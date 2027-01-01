@@ -1,7 +1,7 @@
-# readyourbible
+# Read Your Bible
 Track your bible reading progress
 
-Read Genesis to Revelation (King James Version) in a month, with friends and an opt-in rank board. One Cloudflare Worker and one D1 database.
+Read the King James Version and follow your progress, with friends and an opt-in rank board. One Cloudflare Worker and one D1 database.
 
 ## Put it online from a browser
 

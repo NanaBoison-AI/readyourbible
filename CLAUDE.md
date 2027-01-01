@@ -68,7 +68,7 @@ Each person has one row for each plan start month. `bits` is a string of 1,189 c
 
 ### The plan
 
-Each person has their own plan, in `users`:
+Each person has their own plan, in `users`. The owner chose this over a shared plan for each group:
 
 - `month`: the month it starts in, such as `2027-01`. It is also the key of the progress rows.
 - `length`: 1, 3, 6 or 12 months. Missing means 1.
@@ -238,7 +238,6 @@ Cloudflare Workers Builds is connected to `main` and runs `npx wrangler deploy`.
 
 Ask the owner before starting any of these:
 
-- A shared plan for a group
 - Daily reminders
 - Another public-domain translation
 - Reading streaks, built from `log`

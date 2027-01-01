@@ -39,6 +39,8 @@ public final class MainActivity extends Activity {
     private LinearLayout offline;
     private String home;
     private boolean failed;
+    private TextView said;
+    private static long gone; // when the page last crashed
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -63,6 +65,7 @@ public final class MainActivity extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         web.loadUrl(target(getIntent(), home + "/"));
+        if (Widget.any(this)) Refresh.often(this); // in case the phone stopped it to save battery
     }
 
     /** Only ever a page of the website itself. */
@@ -73,11 +76,12 @@ public final class MainActivity extends Activity {
         super.onNewIntent(i);
         String to = target(i, null);
         if (to == null) return;
-        if (to.startsWith(home + "/#") && !failed) web.evaluateJavascript("location.hash = " + JSONObject.quote(to.substring(home.length() + 1)), null); // no reload
+        if (web.getParent() == null) { setIntent(i); recreate(); } // it had crashed
+        else if (to.startsWith(home + "/#") && !failed) web.evaluateJavascript("location.hash = " + JSONObject.quote(to.substring(home.length() + 1)), null); // no reload
         else web.loadUrl(to);
     }
 
-    private void back() { if (web.canGoBack() && !failed) web.goBack(); else moveTaskToBack(true); }
+    private void back() { if (!failed && web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
     @android.annotation.SuppressLint("GestureBackNavigation") @Override public void onBackPressed() { back(); } // Android 12 and earlier. Later ones use the line in onCreate
 
     @Override protected void onPause() { super.onPause(); tellWidget(); CookieManager.getInstance().flush(); }
@@ -111,11 +115,11 @@ public final class MainActivity extends Activity {
         int pad = Math.round(24 * getResources().getDisplayMetrics().density);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(pad, pad, pad, pad); box.setVisibility(View.GONE);
-        TextView t = new TextView(this);
+        TextView t = said = new TextView(this);
         t.setText("No connection. Check your internet and try again."); t.setTextSize(18); t.setTextColor(0xffffffff); t.setGravity(Gravity.CENTER); t.setPadding(0, 0, 0, pad);
         Button b = new Button(this);
         b.setText("Try again"); b.setAllCaps(false); b.setTextSize(17); b.setTextColor(getColor(R.color.black)); b.setBackgroundResource(R.drawable.widget_button); b.setPadding(pad, 0, pad, 0);
-        b.setOnClickListener(v -> web.reload());
+        b.setOnClickListener(v -> { if (web.getParent() == null) recreate(); else web.reload(); });
         box.addView(t); box.addView(b, new ViewGroup.LayoutParams(-2, pad * 2));
         return box;
     }
@@ -139,6 +143,13 @@ public final class MainActivity extends Activity {
         }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) failed = true; }
         @Override public void doUpdateVisitedHistory(WebView v, String url, boolean again) { tellWidget(); } // each screen, such as the one after Done
-        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { // the page crashed, or Android needed the memory
+            long now = android.os.SystemClock.elapsedRealtime();
+            boolean again = now - gone < 60000 && gone > 0;
+            gone = now; failed = true;
+            ((ViewGroup) web.getParent()).removeView(web);
+            if (again) { said.setText("The page stopped working. Update Android System WebView in the Play Store, then try again."); offline.setVisibility(View.VISIBLE); } else recreate(); // not over and over
+            return true;
+        }
     }
 }

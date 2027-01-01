@@ -9,13 +9,13 @@ A phone-first web app for reading the King James Version or the Berean Standard 
 
 ## Rules that matter most
 
-**Always work in the `dev` branch.** Commit and push there, even if the session starts on another branch. Merge `dev` into `main` only when the owner asks for a release.
+**Always work in the `dev` branch.** Commit and push there, even if the session starts on another branch. Merge `dev` into `main` only when the owner asks for a release. The one exception is the Android app in `android/`, which is built in the branch `bible_android`.
 
 1. **Pushing to `main` deploys to production.** Cloudflare builds and deploys on each push. Run `npm test` first, and push only when the owner has asked for the release.
 2. **Edit `src/`, never `worker.js`.** `worker.js` is built from `src/` by `build.mjs`. Commit the rebuilt `worker.js` with the source, because Cloudflare deploys the committed file.
 3. **Never lose reading progress.** There are no migration files and no automatic backup. Follow "Changing the database".
 4. **The repo is public.** Never commit sign-in codes, invite codes, widget links (`/w/...`), names of readers or database exports.
-5. **Keep three contracts stable:** the chapter index (0 to 1188), the `/w/<key>` response and the `/#/read/<book>/<chapter>` links. The owner's phone widget depends on all three.
+5. **Keep three contracts stable:** the chapter index (0 to 1188), the `/w/<key>` response and the `/#/read/<book>/<chapter>` links. The owner's phone widget and the Android app depend on all three. The Android app also reads `me` in `localStorage`.
 
 ## Commands
 
@@ -44,6 +44,7 @@ Notes:
 | `src/sw.js` | Service worker for offline use |
 | `src/icon-192.png`, `src/icon-512.png` | App icons |
 | `bsb/` | The Berean Standard Bible, one file for each book. `bsb/README.md` says where it is from |
+| `android/` | The Android app with its widget. Read `android/README.md` first. Cloudflare doesn't use it |
 | `build.mjs` | Embeds all of the above in `worker.js`, and holds the web manifest |
 | `worker.js` | Build output, and what Cloudflare runs |
 | `test.mjs` | Tests against the built Worker |
@@ -216,6 +217,10 @@ The owner has a home screen widget built in the Claude app. Its code is not in t
 - Its Read button opens `/#/read/<book>/<chapter>`.
 - Adding fields is safe. Removing or renaming one breaks the widget.
 - Changes to the widget itself are made in a Claude app chat, not here.
+
+## The Android app
+
+`android/` holds an app that shows the live site and adds a real Home screen widget. Website releases reach it by themselves. People can't be made to update an installed app, so the website must keep working with old versions of it: see "How it works" in `android/README.md` for what it reads. After changing `facts()`, `nextOf()` or the plan in `src/app.js`, run `node android/facts.mjs` and the Android unit test. Never commit a signing key.
 
 ## Testing
 

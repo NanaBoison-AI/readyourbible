@@ -1,0 +1,1 @@
+-keepclassmembers class app.readyourbible.** { @android.webkit.JavascriptInterface <methods>; }

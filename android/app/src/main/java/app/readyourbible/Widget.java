@@ -73,8 +73,10 @@ public final class Widget extends AppWidgetProvider {
     /** Signed out, or no counts yet. */
     private static RemoteViews empty(Context c, float w, float h) {
         RemoteViews v = views(c, R.layout.widget_empty);
+        float s = scale(c, w, h);
+        size(v, s, 15, R.id.name, R.id.read_text);
         if (h < 130) v.setViewVisibility(R.id.name, View.GONE);
-        size(v, R.id.value, w < 150 || h < 160 ? 17 : w < 230 ? 20 : 28);
+        size(v, s, w < 150 || h < 160 ? 17 : w < 230 ? 20 : 28, R.id.value);
         v.setTextViewText(R.id.read_text, w < 150 ? "Open" : "Open app");
         show(v, R.id.picture, h >= 280);
         return v;
@@ -82,23 +84,27 @@ public final class Widget extends AppWidgetProvider {
 
     private static RemoteViews small(Context c, Reading r, float w, float h) {
         RemoteViews v = views(c, R.layout.widget_small);
+        float s = scale(c, w, h);
+        size(v, s, 13, R.id.note, R.id.books); size(v, s, 15, R.id.read_text);
         int e = edge(w, h), left = Reading.ALL - r.n, p = Reading.percent(r.n, Reading.ALL);
         boolean books = h >= 190;
-        float room = (h - 60 - (books ? 28 : 0) - e) / scale(c);
+        float room = (h - 60 - (books ? 28 : 0) - e) / s;
         pad(c, v, R.id.band, e, room > 76 ? e : 8); pad(c, v, R.id.books, e, 12); pad(c, v, R.id.foot, e, 0);
-        v.setTextViewText(R.id.name, r.done ? "Chapters read" : "Chapters left"); size(v, R.id.name, w < 160 ? 13 : 15);
-        v.setTextViewText(R.id.value, "" + (r.done ? Reading.ALL : left)); size(v, R.id.value, room > 102 ? 34 : 28);
+        v.setTextViewText(R.id.name, r.done ? "Chapters read" : "Chapters left"); size(v, s, w < 160 ? 13 : 15, R.id.name);
+        v.setTextViewText(R.id.value, "" + (r.done ? Reading.ALL : left)); size(v, s, room > 102 ? 34 : 28, R.id.value);
         show(v, R.id.bar, room > 90); bar(c, v, w - 2 * e, r.n, Reading.ALL, R.color.black, R.color.track_on_sun);
         v.setTextViewText(R.id.note, w - 2 * e > 125 && !r.done ? r.n + " read, " + p + "%" : p + "% read");
+        show(v, R.id.note, h - 60 - (books ? 28 : 0) - (room > 76 ? e : 8) >= (room > 102 ? 82 : 75) * s); // not half of it
         show(v, R.id.books, books);
         v.setTextViewText(R.id.books, r.done ? "66 books read" : w - 2 * e > 150 ? Reading.count(r.books, "book") + " read, " + (66 - r.books) + " left" : Reading.count(66 - r.books, "book") + " left");
-        v.setTextViewText(R.id.read_text, r.done ? "Open" : w < 150 || h < 160 ? "Read" : "Read next");
+        v.setTextViewText(R.id.read_text, r.done ? "Open" : h < 160 || w - 2 * e - 48 < 80 * s ? "Read" : "Read next");
         return v;
     }
 
     /** Wide, and only one row high. */
     private static RemoteViews flat(Context c, Reading r) {
         RemoteViews v = views(c, R.layout.widget_flat);
+        size(v, 1, 13, R.id.chapters_name, R.id.chapters_note, R.id.books_name, R.id.books_note); size(v, 1, 28, R.id.chapters_left, R.id.books_left); size(v, 1, 15, R.id.read_text);
         v.setTextViewText(R.id.chapters_left, "" + (Reading.ALL - r.n)); v.setTextViewText(R.id.chapters_note, 100 - Reading.percent(r.n, Reading.ALL) + "% left");
         v.setTextViewText(R.id.books_left, "" + (66 - r.books)); v.setTextViewText(R.id.books_note, 100 - Reading.percent(r.books, 66) + "% left");
         v.setTextViewText(R.id.read_text, r.done ? "Open" : "Read");
@@ -108,6 +114,8 @@ public final class Widget extends AppWidgetProvider {
     /** Wide, tall or large (both). */
     private static RemoteViews full(Context c, Reading r, float w, float h, boolean wide, boolean high) {
         RemoteViews v = views(c, R.layout.widget_full);
+        float s = scale(c, w, h);
+        size(v, s, 15, R.id.head_text, R.id.head_pace, R.id.read_text); size(v, s, 13, R.id.next_pace);
         boolean large = wide && high, head = high || h >= 240, next = high && h >= 340, plan = large && h >= 460;
         int e = edge(w, h);
         float free = h - (head ? 56 : 0) - 60 - (next ? 64 : 0);
@@ -121,70 +129,77 @@ public final class Widget extends AppWidgetProvider {
 
         v.removeAllViews(R.id.bands);
         String note = wide && !head && w >= 340 && band >= 66 ? r.pace : null;
-        v.addView(R.id.bands, band(c, true, r.n, Reading.ALL, e, w, band, wide, null, !head));
-        v.addView(R.id.bands, band(c, false, r.books, 66, e, w, band, wide, note, false));
+        v.addView(R.id.bands, band(c, s, true, r.n, Reading.ALL, e, w, band, wide, null, !head));
+        v.addView(R.id.bands, band(c, s, false, r.books, 66, e, w, band, wide, note, false));
 
         show(v, R.id.next, next); pad(c, v, R.id.next, e, 0);
         show(v, R.id.next_icon, w >= 170); v.setImageViewResource(R.id.next_icon, r.done ? R.drawable.widget_check : R.drawable.widget_book);
-        v.setTextViewText(R.id.next_ref, r.done ? "All 66 books" : r.ref); size(v, R.id.next_ref, w < 170 ? 13 : 15);
+        v.setTextViewText(R.id.next_ref, r.done ? "All 66 books" : r.ref); size(v, s, w < 170 ? 13 : 15, R.id.next_ref);
         v.setTextViewText(R.id.next_pace, large && r.soon && !r.done ? r.pace.replace(" a day", " chapters a day") : r.pace);
 
         show(v, R.id.plan, plan); pad(c, v, R.id.plan, e, 0);
         v.removeAllViews(R.id.plan);
         if (plan) {
             RemoteViews t = views(c, R.layout.plan_row);
+            size(t, s, 13, R.id.date, R.id.due, R.id.state);
             t.setViewVisibility(R.id.date, View.GONE); t.setTextViewText(R.id.due, "To finish on time");
             v.addView(R.id.plan, t);
         }
         for (String[] row : rows) {
             RemoteViews t = views(c, R.layout.plan_row);
+            size(t, s, 13, R.id.date, R.id.due, R.id.state);
             t.setTextViewText(R.id.date, row[0]); t.setTextViewText(R.id.due, row[1]); t.setTextViewText(R.id.state, row[2]);
             if (row[2].equals("Reached")) t.setTextColor(R.id.state, c.getColor(R.color.sun));
             v.addView(R.id.plan, t);
         }
         pad(c, v, R.id.foot, e, 0);
-        v.setTextViewText(R.id.read_text, r.done ? "Open" : wide ? (w < 300 ? "Read next" : "Read " + r.ref) : w < 150 ? "Read" : "Read next");
+        v.setTextViewText(R.id.read_text, r.done ? "Open" : wide ? (w < 300 * s ? "Read next" : "Read " + r.ref) : w < 150 ? "Read" : "Read next");
         return v;
     }
 
     /** What is read and what is left, in one of three forms: side by side with the bar, one large number, or two smaller ones. */
-    private static RemoteViews band(Context c, boolean chapters, int part, int whole, int e, float w, float h, boolean side, String note, boolean top) {
+    private static RemoteViews band(Context c, float s, boolean chapters, int part, int whole, int e, float w, float h, boolean side, String note, boolean top) {
         int p = Reading.percent(part, whole), ink = c.getColor(chapters ? R.color.black : R.color.white), soft = c.getColor(chapters ? R.color.black : R.color.soft_on_band);
-        float s = scale(c), inner = h - 12;
+        float inner = h - 12;
         boolean stack = !side && w - 2 * e >= 125 && inner >= 100 * s, narrow = w < 170;
         RemoteViews v = views(c, side ? R.layout.band_side : stack ? R.layout.band_stack : R.layout.band_cells);
         v.setInt(R.id.band, "setBackgroundResource", top ? R.drawable.widget_top : chapters ? R.color.sun : R.color.band);
         pad(c, v, R.id.band, e, 0);
+        size(v, s, 15, R.id.name); size(v, s, 13, R.id.left_note, R.id.read_note);
         v.setTextViewText(R.id.name, chapters ? "Chapters" : "Books"); v.setTextColor(R.id.name, ink);
         v.setTextViewText(R.id.left, "" + (whole - part)); v.setTextColor(R.id.left, ink);
         v.setTextColor(R.id.left_note, soft); v.setTextColor(R.id.read_note, soft);
         bar(c, v, side ? (w - 2 * e - 24) * .38f : w - 2 * e, part, whole, chapters ? R.color.black : R.color.sun, chapters ? R.color.track_on_sun : R.color.track_on_band);
         if (stack) {
-            size(v, R.id.left, inner >= 112 * s ? 34 : 28);
+            size(v, s, inner >= 112 * s ? 34 : 28, R.id.left);
             v.setTextViewText(R.id.left_note, 100 - p + "% left"); v.setTextViewText(R.id.read_note, part + " read, " + p + "%");
             return v;
         }
         boolean words = !side && narrow;
         float rest = inner - (17 + 16 + (narrow ? 16 : 0)) * s;
         boolean withBar = side || rest >= 40 * s;
-        float number = side ? number(c, (w - 2 * e - 24) * .31f, h < 66 ? h - 8 - 16 * s : inner - 17 * s) : number(c, (w - 2 * e - 8) / 2, rest - (withBar ? 16 : 0));
+        float number = side ? number(s, (w - 2 * e - 24) * .31f, h < 66 ? h - 8 - 16 * s : inner - 17 * s) : number(s, (w - 2 * e - 8) / 2, rest - (withBar ? 16 : 0));
         show(v, R.id.bar, withBar);
-        v.setTextViewText(R.id.read, "" + part); v.setTextColor(R.id.read, ink); size(v, R.id.read, number); size(v, R.id.left, number);
+        v.setTextViewText(R.id.read, "" + part); v.setTextColor(R.id.read, ink); size(v, s, number, R.id.read); size(v, s, number, R.id.left);
         v.setTextViewText(R.id.read_note, p + (words ? "%" : "% read")); v.setTextViewText(R.id.left_note, 100 - p + (words ? "%" : "% left"));
-        if (side) { show(v, R.id.note, note != null); if (note != null) { v.setTextViewText(R.id.note, note); v.setTextColor(R.id.note, soft); } }
+        if (side) { size(v, s, 13, R.id.note); show(v, R.id.note, note != null); if (note != null) { v.setTextViewText(R.id.note, note); v.setTextColor(R.id.note, soft); } }
         else {
-            size(v, R.id.name, narrow ? 13 : 15);
-            for (int id : new int[] { R.id.read_word, R.id.left_word }) { show(v, id, words); v.setTextColor(id, soft); }
+            size(v, s, narrow ? 13 : 15, R.id.name);
+            for (int id : new int[] { R.id.read_word, R.id.left_word }) { size(v, s, 13, id); show(v, id, words); v.setTextColor(id, soft); }
         }
         return v;
     }
 
-    private static float number(Context c, float room, float high) { float s = scale(c); for (int n : new int[] { 34, 28, 20 }) if (n * 2.5f * s <= room && n * 1.25f * s <= high) return n; return 17; }
-    private static float scale(Context c) { return Math.max(1, c.getResources().getConfiguration().fontScale); }
+    private static float number(float s, float room, float high) { for (int n : new int[] { 34, 28, 20 }) if (n * 2.5f * s <= room && n * 1.25f * s <= high) return n; return 17; }
+    /** The person's own text size, but never so large that words are cut off. */
+    private static float scale(Context c, float w, float h) {
+        float most = w < 150 || h < 160 ? 1 : w >= 250 ? w / 230 : h >= 280 && h < 340 ? Math.min(1.1f, w / 150) : w / 137;
+        return Math.max(1, Math.min(Math.min(1.3f, most), c.getResources().getConfiguration().fontScale));
+    }
     private static int edge(float w, float h) { return w < 150 || h < 130 ? 16 : 20; }
     private static RemoteViews views(Context c, int layout) { return new RemoteViews(c.getPackageName(), layout); }
     private static void show(RemoteViews v, int id, boolean on) { v.setViewVisibility(id, on ? View.VISIBLE : View.GONE); }
-    private static void size(RemoteViews v, int id, float sp) { v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp); }
+    private static void size(RemoteViews v, float s, float size, int... ids) { for (int id : ids) v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size * s); } // s is from scale()
     private static void pad(Context c, RemoteViews v, int id, int side, int top) { float d = c.getResources().getDisplayMetrics().density; v.setViewPadding(id, Math.round(side * d), Math.round(top * d), Math.round(side * d), id == R.id.foot ? Math.round(4 * d) : 0); }
 
     /** What is read, a gap, the rest, and a dot at the end. */

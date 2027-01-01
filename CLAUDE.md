@@ -1,0 +1,235 @@
+# Read Your Bible: guide for Claude Code
+
+A phone-first web app for reading the King James Version from Genesis to Revelation, alone or with friends. Reading a chapter in the app marks it, so progress is tracked automatically. Friends join by invite, and anyone can opt in to a rank board.
+
+- **Live:** https://readyourbible.nanaboison-ai.workers.dev
+- **Repo:** https://github.com/NanaBoison-AI/readyourbible (public)
+- **Runs on:** one Cloudflare Worker and one D1 database. No framework and no runtime dependencies.
+- **Status on 1 January 2027:** live, with real readers and real progress. Treat every push as a production release.
+
+## Rules that matter most
+
+1. **Pushing to `main` deploys to production.** Cloudflare builds and deploys on each push. Run `npm test` first, and push only when the owner has asked for the change.
+2. **Edit `src/`, never `worker.js`.** `worker.js` is built from `src/` by `build.mjs`. Commit the rebuilt `worker.js` with the source, because Cloudflare deploys the committed file.
+3. **Never lose reading progress.** There are no migration files and no automatic backup. Follow "Changing the database".
+4. **The repo is public.** Never commit sign-in codes, invite codes, widget links (`/w/...`), names of readers or database exports.
+5. **Keep three contracts stable:** the chapter index (0 to 1188), the `/w/<key>` response and the `/#/read/<book>/<chapter>` links. The owner's phone widget depends on all three.
+
+## Commands
+
+```bash
+npm install        # miniflare and wrangler, both for development only
+npm run build      # src/ -> worker.js
+npm test           # builds, then runs test.mjs in Cloudflare's local runtime with a real D1
+npx wrangler dev   # serves worker.js locally with a local database. Run the build after each edit in src/
+npm run deploy     # builds and deploys by hand. Needs a Cloudflare sign-in. Normally just push to main
+```
+
+Notes:
+
+- `wrangler dev` uses its own local database in `.wrangler/`, which is ignored by git. The first person to join there becomes the group owner.
+- The Bible text comes from `cdn.jsdelivr.net`. In a sandbox that blocks it, chapters fail to load, but everything else works. To test reading there, serve the JSON files of `aruljohn/Bible-kjv` through Miniflare's `outboundService`.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `src/server.js` | The Worker: routes, API, database, security headers |
+| `src/app.js` | The whole front end: state, offline queue, all screens, hash router |
+| `src/style.css` | All styles and design tokens |
+| `src/page.html` | The HTML shell: `<main id="view">`, the tab bar, the toast |
+| `src/sw.js` | Service worker for offline use |
+| `src/icon-192.png`, `src/icon-512.png` | App icons |
+| `build.mjs` | Embeds all of the above in `worker.js`, and holds the web manifest |
+| `worker.js` | Build output, and what Cloudflare runs |
+| `test.mjs` | Tests against the built Worker |
+| `wrangler.jsonc` | Worker name, entry file and the `DB` binding |
+
+`build.mjs` replaces the line `/* __EMBED__ */` in `server.js` with the constants `PAGE`, `APP`, `STYLE`, `WORKER`, `MANIFEST`, `ICON192` and `ICON512`. Editors will show them as undefined in `server.js`. That is expected.
+
+## Core ideas
+
+### The chapter index
+
+All progress uses one number for each chapter, in Bible order:
+
+- `0` is Genesis 1, `929` is Matthew 1 and `1188` is Revelation 22.
+- There are 66 books and 1,189 chapters: 929 in the Old Testament and 260 in the New.
+- `SIZES` (chapters in each book) is in both `server.js` and `app.js`, and the two must match. `FILES` in `server.js` has the same order.
+- Never reorder or renumber anything here. Saved progress would point at the wrong chapters.
+
+### Progress
+
+Each person has one row for each plan start month. `bits` is a string of 1,189 characters, `1` for read and `0` for unread. `n` (chapters) and `books` are counts derived from it and saved for the rank board. A book counts only when all its chapters are read, in any order.
+
+`log` holds the net chapters marked on each day, by the reader's own local date. It drives "12 of 39 chapters today". Marks sent with `before: true` (from "Read some already?") count as progress but not as today's reading.
+
+### The plan
+
+The group shares one plan:
+
+- `month`: the month it starts in, such as `2027-01`. It is also the key of the progress rows.
+- `length`: 1, 3, 6 or 12 months. Missing means 1.
+
+Changing `length` keeps all progress, since the key stays the same. Changing `month` sends everyone to a different set of rows, starting from 0. The old rows stay and come back if the month is switched back.
+
+The daily goal is the chapters left at the start of today, divided by the days left including today, rounded up. Nothing rolls over by itself when a plan ends. The owner picks the next month.
+
+### Up next
+
+`last` is the chapter marked most recently. Up next is the first unread chapter at or after `last`. If there is none, it is the earliest unread chapter. `-1` means nothing is known yet, so it starts from Genesis 1. When chapters were skipped before it, Home shows "Go back to ...".
+
+`nextOf()` is in both `server.js` and `app.js`. Change both together.
+
+### Groups, accounts and codes
+
+Each deployment has exactly one group. There are three different secrets, so don't mix them up:
+
+| Secret | Length | What it does | How it is stored |
+| --- | --- | --- | --- |
+| Sign-in code | 20 | Full access to one account. It is also the cookie value | Only its SHA-256 hash |
+| Invite code | 10 | Lets a new person join the group | Plain, in `meta` |
+| Widget key | 24 | Read-only counts for one person | Plain, in `users` |
+
+- There are no emails or passwords. A lost sign-in code can't be recovered.
+- The first person to join an empty group becomes the owner and needs no invite. If everyone leaves, the next person to open the site becomes the owner.
+- When the owner leaves, the earliest remaining member takes over.
+- Names are unique in the group, ignoring case, with 24 characters at most.
+- Codes use 32 characters with no I, L, O or U, to avoid misreading.
+
+## Database
+
+D1, bound as `DB`. `setUp()` in `server.js` creates and upgrades the tables on the first API request of each Worker instance.
+
+- **`users`**: `id`, `name`, `lname` (lowercase, unique), `code_hash` (unique), `widget` (unique), `show` (on the rank board, default 0), `made`
+- **`progress`**: `user`, `month`, `bits`, `n`, `books`, `log` (JSON), `reached` (when the count last went up, for ties), `rev`, `last`. Primary key: `user` and `month`
+- **`meta`**: `k`, `v`, with the keys `owner`, `invite`, `month` and `length`
+
+`rev` prevents lost updates. `mark` reads the row, changes it and writes only if `rev` is unchanged, trying up to 6 times. Any new code that writes `bits` must do the same.
+
+### Changing the database
+
+- Only add. Don't rename or drop columns, and don't change what existing values mean.
+- Add a column in `setUp()` the way `last` was added: `ALTER TABLE ... ADD COLUMN` with a default, ignoring only the "duplicate column" error. It has to be safe to run again and again.
+- Extend the test "old database upgraded" in `test.mjs`, which starts from an early schema and checks that the reading survives.
+- Before anything risky, export a copy. Keep it out of git.
+
+```bash
+npx wrangler d1 list
+npx wrangler d1 export <database name> --remote --output backup.sql
+```
+
+## API
+
+JSON in and out. Errors are `{ "error": "a sentence to show the reader" }` with a fitting status. Throw `Fail(status, message)` for expected errors. Anything else becomes a general 500 and is logged.
+
+Every POST must come from the same origin with a JSON content type, and is limited to 20,000 characters. The cookie `reader` is HttpOnly, Secure and SameSite=Lax.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/start?join=` | Anyone | `{ group, given, valid }`: is there a group, and is this invite good |
+| `POST /api/join` | Anyone with an invite | `{ name, show, invite, day }`. Takes a code or a whole link. Sets the cookie |
+| `POST /api/signin` | Anyone with a code | `{ code }`. Sets the cookie |
+| `GET /api/me` | Member | Everything the app needs about the reader |
+| `GET /api/code` | Member | Their own sign-in code |
+| `POST /api/mark` | Member | `{ month, day, add, remove, before }`. Returns `{ bits, log, last }` |
+| `POST /api/settings` | Member | `{ name, show }`, each optional |
+| `GET /api/board` | Member | Only people who opted in, in rank order |
+| `GET /api/people` | Owner | Everyone else in the group |
+| `POST /api/group` | Owner | `{ month, length, newInvite, remove }`, each optional |
+| `POST /api/signout` | Anyone | Clears the cookie |
+| `POST /api/leave` | Member | Deletes the person and all their progress |
+| `GET /w/<key>` | Anyone with the key | Read-only counts for the widget |
+| `GET /bible/<0-65>` | Anyone | One book as JSON, passed through from jsDelivr |
+
+To add a route, add a function to `GETS` or `POSTS`. Call `await need()` first if it needs a signed-in reader.
+
+## Front end
+
+Plain JavaScript with no framework and no build step beyond embedding.
+
+- `h(tag, props, ...children)` makes elements. `p` sets the CSS variable `--p` (a share from 0 to 1) and `c` sets `--c` (a color). Text always goes in as text, never as HTML, so names can't inject markup. Keep it that way.
+- `ico(name)` draws an icon from `ICONS`, and `bar(part, whole)` draws a progress bar.
+- `show(...)` replaces the screen. `draw()` is the router.
+- Routes: `#/` (Home), `#/book/<0-65>`, `#/read/<0-65>/<chapter from 1>`, `#/board` and `#/me`. Signed-out visitors always see `Join`.
+
+### State and offline use
+
+- `me` is the last known account state, and `queue` holds marks not yet sent. Both are in `localStorage`, so the app opens with no signal.
+- `mark()` updates the screen at once, queues the change and sends it. The queue goes out again on reconnect, on return to the app and on load.
+- Server answers replace local state, then queued marks are applied on top. Keep that order, or unsent reading disappears from the screen.
+- `session` goes up at sign-in and sign-out, so late answers for a previous account are ignored.
+- `applyMark()` in `app.js` and `mark` in `server.js` must follow the same rules.
+- The service worker fetches the app from the network first. Bible books and fonts come from its cache first.
+
+## Design
+
+The owner likes the current look, so extend it rather than replace it.
+
+- Black `#121214` and yellow `#f4ce23`, matching the phone widget, with glass panels over soft yellow, pink and blue light.
+- Yellow means the main action or "you". Friends get other colors on the rank board.
+- Each of the seven parts of the Bible has its own color, set in `PARTS`.
+- Bricolage Grotesque for the interface and Literata for Bible text, both from Google Fonts.
+- Chapter pages stay calm: text first, with a text size button and a light page (`html.paper`).
+- Design for phones from 360 px wide. Keep tap targets at 44 px or more, and respect reduced motion and reduced transparency.
+- The sign-in code must stay easy to find on the You page, with its copy button.
+
+**Wording:** plain, friendly and short. Sentence case. Buttons say what they do. Errors say what happened and what to do next. The app is always called "Read Your Bible".
+
+**Security headers:** the content security policy in `SAFE` allows no inline scripts and only the hosts listed there. A new font, image or API host has to be added, or the browser blocks it without an error on screen.
+
+## The Android widget
+
+The owner has a home screen widget built in the Claude app. Its code is not in this repo. It loads `/w/<key>` about every 30 minutes and expects:
+
+```json
+{ "month": "2027-01", "length": 1, "chapters": 211, "books": 6, "next": 211, "log": { "2027-01-01": 12 } }
+```
+
+- `next` is a chapter index, or `null` when the whole Bible is read.
+- Its Read button opens `/#/read/<book>/<chapter>`.
+- Adding fields is safe. Removing or renaming one breaks the widget.
+- Changes to the widget itself are made in a Claude app chat, not here.
+
+## Testing
+
+`npm test` starts the built Worker with an in-memory database and plays several readers: joining, invites, marking, writing at the same time, the rank board, owner rights, plan length, Up next and an upgrade from an old database. Add checks with `ok("what it proves", condition)`.
+
+There are no browser tests in the repo. After changing a screen, run `npx wrangler dev` and check at a width of 360 px:
+
+1. Join as the first person, then as a friend with the invite link, and with no invite.
+2. Read a chapter, tap Done, and see the counts and Up next change.
+3. Go offline, mark a chapter, reconnect, and see it saved.
+4. Open the rank board with and without opting in.
+5. Copy the sign-in code, and use it to sign in from a private window.
+
+After a push, wait a minute or two, then open the live site. `GET /api/start` should answer with JSON. That shows that both the Worker and the database work.
+
+## Deployment
+
+Cloudflare Workers Builds is connected to `main` and runs `npx wrangler deploy`. It must be a **Worker** project (`.workers.dev`), not a Pages project, because Pages would not run `worker.js`.
+
+- The live database was created by the first deployment, since `wrangler.jsonc` names it without an id.
+- Don't change `name`, the `DB` binding or `database_name` in `wrangler.jsonc`. That could attach a new, empty database.
+- To undo a bad release, use `git revert` and push, or roll back to an earlier version in the Cloudflare dashboard. Neither undoes database changes.
+
+## Known limits
+
+- One group for each deployment.
+- A lost sign-in code means a lost account.
+- King James Version only. Most modern translations need a licence. To add another public-domain text, first check that its chapters match the index.
+- Progress from other Bible apps, such as YouVersion, can't be read.
+- No reminders or notifications.
+- No rate limits beyond Cloudflare's own. Codes are long enough that guessing isn't practical.
+- At most 500 people in a group (`MAX_PEOPLE`).
+
+## Ideas, not decided
+
+Ask the owner before starting any of these:
+
+- Sign-up without an invite. It is simpler to share, but strangers could join and see the rank board.
+- Several groups in one deployment
+- Daily reminders
+- Another public-domain translation
+- Reading streaks, built from `log`
+- Browser tests in the repo

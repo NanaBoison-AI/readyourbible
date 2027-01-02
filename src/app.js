@@ -470,7 +470,7 @@ const Privacy = () => { const ul = (...items) => h("ul", {}, items.map(x => h("l
       sec("Keeping it safe", h("p", {}, "The app uses an encrypted connection, and Cloudflare encrypts the database. Your sign-in code works like a password: anyone who has it can open your account, and it can't be changed at the moment. Keep it private. No online service can promise perfect security.")),
       sec("Children", h("p", {}, "The app isn't aimed at children in particular, and we don't ask for anyone's age. A parent or guardian can delete a child's account on the You tab, on the device where the child is signed in.")),
       sec("Changes to this policy", h("p", {}, "If the way we handle your information changes, we'll update this page and the date at the top.")),
-      sec("Questions", h("p", {}, "Read Your Bible is run by NanaBoison-AI. You can ask a question on ", out("https://github.com/NanaBoison-AI/readyourbible/issues", "our GitHub page"), ". You need a GitHub account, and everyone can see what you write there, so never include your sign-in code or widget link."))));
+      sec("Questions", h("p", {}, "Read Your Bible is run by NanaBoison-AI. For any question about your privacy, write to ", h("a", { href: "mailto:nanaboison.ai@gmail.com" }, "nanaboison.ai@gmail.com"), ". If you do, we receive your email address and what you write. Never send us your sign-in code."))));
 };
 
 const go = hash => { if (location.hash === hash) draw(); else location.hash = hash; };

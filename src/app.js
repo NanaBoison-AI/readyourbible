@@ -136,7 +136,7 @@ const ICONS = {
   help: "M8.3 9a3.7 3.7 0 1 1 5.6 3.2c-1.3.8-1.9 1.5-1.9 2.8M12 19v.01", shield: "M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2.2 2.2L15 10",
   book: "M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5 .5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13", rank: "M5 20v-7M12 20V5M19 20v-10", you: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5",
   copy: "M9 9h10.5v11H9zM15 9V4H4.5v11H9", check: "M5 12.5l4.5 4.5L19 7.5", back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", share: "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8", save: "M12 4v11M8 11.5l4 4 4-4M5 20h14",
-  widget: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", group: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.200 2.3 3.600 4.7", edit: "M5 19l1-4L16 5l3 3L9 18z", sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.400 1.400M17.3 17.3l1.400 1.400M5.3 18.7l1.400-1.400M17.3 6.7l1.400-1.400", moon: "M19.5 14A8 8 0 0 1 10 4.5a8 8 0 1 0 9.5 9.5z", plus: "M12 5v14M5 12h14", leave: "M14 4H5v16h9M10 12h10M16.500 8l4 4-4 4", plan: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", catch: "M4 6h9M4 12h6M4 18h5M13 16l3 3 5.5-7",
+  phone: "M7 3h10v18H7zM11 18h2", group: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.200 2.3 3.600 4.7", edit: "M5 19l1-4L16 5l3 3L9 18z", sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.400 1.400M17.3 17.3l1.400 1.400M5.3 18.7l1.400-1.400M17.3 6.7l1.400-1.400", moon: "M19.5 14A8 8 0 0 1 10 4.5a8 8 0 1 0 9.5 9.5z", plus: "M12 5v14M5 12h14", leave: "M14 4H5v16h9M10 12h10M16.500 8l4 4-4 4", plan: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", catch: "M4 6h9M4 12h6M4 18h5M13 16l3 3 5.5-7",
 };
 const ico = (name, size = 22) => { const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path"); for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(k, v); p.setAttribute("d", ICONS[name]); s.append(p); return s; };
 const bar = (part, whole) => h("span", { className: "bar", p: whole ? part / whole : 0 });
@@ -294,6 +294,23 @@ const tap = (icon, title, more, last, run) => h("button", { className: "tap", on
 
 const row = (icon, title, href) => h("a", { className: "tap", href }, ico(icon), h("span", { className: "grow" }, title), ico("next", 20));
 
+// Putting the app on the phone. Each kind of phone gets its own steps, and a browser that can install it by itself gets a button
+let installer = null;
+addEventListener("beforeinstallprompt", e => { installer = e; const b = $("#install"); if (b) b.hidden = false; });
+addEventListener("appinstalled", () => { installer = null; const b = $("#install"); if (b) b.hidden = true; });
+const Install = () => {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  if (navigator.standalone || matchMedia("(display-mode: standalone)").matches || /; wv\)/.test(ua)) return null; // opened from the Home screen, or inside the Android app
+  const steps = (...list) => h("ol", {}, list.map(x => h("li", {}, x))), b = x => h("b", {}, x);
+  if (ios) return fold("phone", "How to add to Home Screen",
+    steps(["Tap the ", b("Share"), " button. In Safari, it may be inside the menu next to the address."], ["Scroll down and tap ", b("Add to Home Screen"), "."], ["If you see ", b("Open as Web App"), ", turn it on."], ["Tap ", b("Add"), "."]),
+    h("p", { className: "soft small" }, "Copy your sign-in code first. If the app asks for your name when you open it, tap \"I already have a sign-in code\" and paste it. Then your reading is there too."));
+  return fold("phone", "How to install",
+    h("button", { id: "install", className: "main wide", hidden: !installer, onclick: async () => { const e = installer; if (!e) return; installer = null; $("#install").hidden = true; await e.prompt(); } }, "Install"), // a browser lets each offer be used once
+    android ? steps(["Open your browser's menu. In Chrome, it's the three dots at the top right."], ["Tap ", b("Install and create shortcut"), ". Some browsers say ", b("Install app"), " or ", b("Add to Home screen"), "."], ["Tap ", b("Install"), ", or ", b("Add"), "."])
+      : steps(["On your phone, open ", b(location.host), " and sign in with your sign-in code."], ["Go to the You tab and open this again. It shows the steps for your phone."]));
+};
+
 // The groups you are in, one at a time. Each has its own rank board
 const switcher = on => groupsOf().length > 0 && h("nav", { className: "switcher", "aria-label": "Your groups" },
   groupsOf().map(g => h("a", { href: "#/groups/" + g.id, "aria-current": g.id === on ? "page" : null }, h("span", {}, g.name))), h("a", { href: "#/groups/new", "aria-label": groupsOf().length > 1 ? "Add group" : null, "aria-current": on === "new" ? "page" : null }, ico("plus", 20), groupsOf().length === 1 ? "Add group" : null));
@@ -392,8 +409,7 @@ const Me = () => {
         h("button", { className: "main wide", style: "margin-top:14px", onclick: () => {
           const last = BOOKS[pick.value].from + +chap.value - 1, add = Array.from({ length: last + 1 }, (_, i) => i).filter(i => !isRead(i));
           if (add.length) mark({ add, before: true }); toast("Marked up to " + refOf(last)); } }, "Mark as read")),
-      offline,
-      tap("widget", "Copy widget link", "For a Home screen widget. It shows your counts, so keep it private", "copy", () => copy(location.origin + "/w/" + me.widget, "Widget link copied"))),
+      offline, Install()),
     h("h2", { className: "label" }, "Account"),
     h("section", { className: "glass list" }, row("help", "How to", "#/how"), row("shield", "Privacy policy", "#/privacy")),
     h("section", { className: "glass" }, h("p", { className: "soft" }, "Copy your sign-in code before you sign out. Deleting removes you from your groups, and your name and progress for good."),
@@ -441,13 +457,13 @@ const Privacy = () => { const ul = (...items) => h("ul", {}, items.map(x => h("l
           [b("Your reading"), ": which chapters are marked as read, the chapter you marked last, how many chapters you marked on each day, and when your progress last went up."],
           [b("Your plan"), ": the month it starts in and its length. If you start again in another month, we keep the reading from the earlier one, so that you can switch back."],
           [b("Your groups"), ": the groups you are in, when you joined, and the name and invite code of each group."],
-          [b("Your account"), ": when it was made, a random account number, your widget key, and a scrambled form (a hash) of your sign-in code. We don't save the code itself in the database."]),
+          [b("Your account"), ": when it was made, a random account number, a widget key, and a scrambled form (a hash) of your sign-in code. We don't save the code itself in the database."]),
         h("p", {}, "What you read can say something about your beliefs. If you would rather not link it to your real name, use another name.")),
       sec("How we use it", h("p", {}, "We use it to sign you in, save your progress, work out your daily goal, show what's up next, and run groups and their rank boards. We don't use it for advertising.")),
       sec("What others can see",
         ul([b("People in your groups"), " see your name, how many chapters and books you have read, your place on the rank board, and your plan if it differs from theirs. They don't see which chapters you have read or your daily counts."],
           [b("Anyone with a group's invite"), " can see the group's name and how many people are in it. Anyone in the group can share the invite. If they join, they see its rank board."],
-          [b("Anyone with your widget link"), " can see your plan, your chapter and book counts, your next chapter, and your chapters a day for the last 7 days on which you marked any. It doesn't show your name and can't change anything. The link can't be replaced at the moment, so only share it with people you trust."],
+          [b("Anyone with your widget link"), ", if you copied one when the app offered it, can see your plan, your chapter and book counts, your next chapter, and your chapters a day for the last 7 days on which you marked any. It doesn't show your name and can't change anything. Links copied earlier still work and can't be replaced at the moment, so only share yours with people you trust."],
           [b("The people who run the app"), " can reach the database, to keep the app working and fix problems."]),
         h("p", {}, "If you aren't in a group, no other reader can see your name or progress in the app.")),
       sec("What stays on your device",

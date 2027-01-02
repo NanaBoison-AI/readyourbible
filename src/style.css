@@ -156,6 +156,8 @@ html.paper .stick { background: rgba(255, 255, 255, .8); }
 .small-hero strong { overflow-wrap: anywhere; }
 .small-hero + .wide { margin-top: 0; }
 
+.in ol { margin: 4px 0 12px; padding-left: 22px; } .in ol li { margin: 0 0 8px; padding-left: 4px; } .in ol li::marker { color: var(--sun); font-weight: 600; } .in .main + ol { margin-top: 16px; }
+
 /* How to, and the privacy policy */
 .steps { list-style: none; counter-reset: step; padding: 0; margin: 18px 0; display: grid; gap: 12px; }
 .steps li { counter-increment: step; display: flex; gap: 14px; margin: 0 !important; } .steps h2 { margin-bottom: 4px; } .steps p { margin: 0; }

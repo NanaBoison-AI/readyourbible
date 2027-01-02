@@ -218,6 +218,7 @@ The owner has a home screen widget built in the Claude app. Its code is not in t
 
 - `next` is a chapter index, or `null` when the whole Bible is read.
 - Its Read button opens `/#/read/<book>/<chapter>`.
+- The app no longer shows the widget link. The You page has `Install()` in its place, with steps for each kind of phone. Links copied earlier must keep working. The key is still `widget` in `/api/me`.
 - Adding fields is safe. Removing or renaming one breaks the widget.
 - Changes to the widget itself are made in a Claude app chat, not here.
 

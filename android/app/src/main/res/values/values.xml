@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_name">Reading progress</string>
-    <string name="widget_about">Chapters and books read and left, and what\'s up next</string>
+    <string name="widget_small">Small</string>
+    <string name="widget_wide">Wide</string>
+    <string name="widget_tall">Tall</string>
+    <string name="widget_large">Large</string>
+    <string name="about_small">Chapters left</string>
+    <string name="about_wide">Chapters and books, read and left</string>
+    <string name="about_tall">Chapters and books left, and what\'s up next</string>
+    <string name="about_large">Chapters, books, your plan and what\'s up next</string>
     <color name="black">#121214</color>
     <color name="white">#ffffff</color>
     <color name="sun">#f4ce23</color>

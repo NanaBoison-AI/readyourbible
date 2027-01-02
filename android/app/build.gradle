@@ -3,6 +3,10 @@ plugins { id "com.android.application" }
 // The live site, unless a test copy is built for a local server: -Psite=http://localhost:8799 (then run: adb reverse tcp:8799 tcp:8799)
 def site = findProperty("site") ?: "https://readyourbible.nanaboison-ai.workers.dev"
 
+// The signing key stays outside this public repo: keystore.properties has file, password and alias
+def key = new Properties(), keyFile = rootProject.file("keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
 android {
     namespace "app.readyourbible"
     compileSdk 36
@@ -15,12 +19,16 @@ android {
         resValue "string", "site", site
         manifestPlaceholders = [host: new URI(site).host, cleartext: site.startsWith("http:").toString()]
     }
+    signingConfigs {
+        if (key.file) release { storeFile file(key.file); storePassword key.password; keyAlias key.alias; keyPassword key.password }
+    }
     buildTypes {
         debug { // the test app. Installs next to the real one
             applicationIdSuffix ".test"
             resValue "string", "app_name", "Read Your Bible (test)"
         }
-        release {
+        release { // the one to share
+            signingConfig signingConfigs.findByName("release")
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard.pro"

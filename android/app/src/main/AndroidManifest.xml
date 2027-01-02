@@ -8,6 +8,9 @@
     <application android:label="@string/app_name" android:icon="@mipmap/icon" android:theme="@style/App" android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup" android:fullBackupContent="false" android:usesCleartextTraffic="${cleartext}" android:enableOnBackInvokedCallback="true">
 
+        <!-- Android's web view sends Google no usage statistics from this app. The privacy policy says so -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
             <intent-filter>
@@ -23,9 +26,22 @@
             </intent-filter>
         </activity>
 
-        <receiver android:name=".Widget" android:exported="true" android:label="@string/widget_name">
+        <!-- One widget in four sizes, so that each can be picked from the list of widgets -->
+        <receiver android:name=".Widget$Small" android:exported="true" android:label="@string/widget_small">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small" />
+        </receiver>
+        <receiver android:name=".Widget" android:exported="true" android:label="@string/widget_wide">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_wide" />
+        </receiver>
+        <receiver android:name=".Widget$Tall" android:exported="true" android:label="@string/widget_tall">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tall" />
+        </receiver>
+        <receiver android:name=".Widget$Large" android:exported="true" android:label="@string/widget_large">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_large" />
         </receiver>
         <service android:name=".Refresh" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_back" android:orientation="vertical" android:clipToOutline="true" xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedAttribute">
+    <LinearLayout android:paddingHorizontal="20dp" android:layout_width="match_parent" android:layout_height="56dp" android:paddingTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#ffffff" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_weight="1" android:text="January, day 15 of 31" />
+        <FrameLayout android:layout_width="44dp" android:layout_height="match_parent">
+            <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="end|center_vertical" android:duplicateParentState="true" android:background="@drawable/widget_ring" android:padding="6dp" android:src="@drawable/widget_refresh" android:importantForAccessibility="no" />
+        </FrameLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@color/sun" android:paddingHorizontal="20dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.38" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/black" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="Chapters" />
+            <ImageView android:layout_width="match_parent" android:layout_height="8dp" android:scaleType="fitXY" android:importantForAccessibility="no" android:layout_marginTop="6dp" android:src="@drawable/bar_chapters" />
+            
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.31" android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="30sp" android:textColor="@color/black" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="478" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/black" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="40% read" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.31" android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="30sp" android:textColor="@color/black" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="711" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/black" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="60% left" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@color/band" android:paddingHorizontal="20dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.38" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#ffffff" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="Books" />
+            <ImageView android:layout_width="match_parent" android:layout_height="8dp" android:scaleType="fitXY" android:importantForAccessibility="no" android:layout_marginTop="6dp" android:src="@drawable/bar_books" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.31" android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="30sp" android:textColor="#ffffff" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="18" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/soft_on_band" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="27% read" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.31" android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="30sp" android:textColor="#ffffff" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="48" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/soft_on_band" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="73% left" />
+        </LinearLayout>
+    </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:paddingHorizontal="20dp" android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="8dp" android:importantForAccessibility="no" android:src="@drawable/widget_book" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#ffffff" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:text="Psalm 1" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/soft" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="4dp" android:text="12 of 45 today" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:paddingHorizontal="20dp" android:paddingBottom="4dp" android:orientation="horizontal">
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <TextView android:layout_width="match_parent" android:layout_height="40dp" android:layout_gravity="center_vertical" android:duplicateParentState="true" android:background="@drawable/widget_button" android:gravity="center" android:paddingHorizontal="6dp" android:textSize="15sp" android:textColor="@color/black" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:text="Read Psalm 1" />
+        </FrameLayout>
+        </LinearLayout>
+</LinearLayout>

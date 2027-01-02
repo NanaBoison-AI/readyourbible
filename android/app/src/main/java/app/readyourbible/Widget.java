@@ -18,6 +18,7 @@ import android.view.View;
 import android.widget.RemoteViews;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.json.JSONException;
@@ -25,19 +26,26 @@ import org.json.JSONObject;
 
 /**
  * The Home screen widget: chapters on a yellow band and books on a grey one, read and left, by count and percent.
+ * The phone lists it in four sizes. They are all this one, and each takes the design of the size it has, also after resizing.
  * It draws what Store has. Refresh and MainActivity bring new counts. All sizes are in dp.
  */
-public final class Widget extends AppWidgetProvider {
+public class Widget extends AppWidgetProvider {
+    // The names of these classes can't change: a widget on a Home screen belongs to its class. Widget itself is the wide one
+    public static final class Small extends Widget {}
+    public static final class Tall extends Widget {}
+    public static final class Large extends Widget {}
+    private static final Class<?>[] SIZES = { Widget.class, Small.class, Tall.class, Large.class };
+
     private static final String REFRESH = "app.readyourbible.REFRESH";
 
     @Override public void onReceive(Context c, Intent i) { if (REFRESH.equals(i.getAction())) { drawAll(c); Refresh.now(c); } else super.onReceive(c, i); }
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { draw(c, m, ids); Refresh.now(c); Refresh.often(c); } // about every 30 minutes, which also starts a new day
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle size) { draw(c, m, id); }
-    @Override public void onDisabled(Context c) { Refresh.stop(c); }
+    @Override public void onDisabled(Context c) { if (!any(c)) Refresh.stop(c); } // the last one of this size. Others may still be there
 
     static void drawAll(Context c) { AppWidgetManager m = AppWidgetManager.getInstance(c); draw(c, m, ids(c, m)); }
     static boolean any(Context c) { return ids(c, AppWidgetManager.getInstance(c)).length > 0; }
-    private static int[] ids(Context c, AppWidgetManager m) { return m.getAppWidgetIds(new ComponentName(c, Widget.class)); }
+    private static int[] ids(Context c, AppWidgetManager m) { return Arrays.stream(SIZES).flatMapToInt(s -> Arrays.stream(m.getAppWidgetIds(new ComponentName(c, s)))).toArray(); }
 
     private static void draw(Context c, AppWidgetManager m, int... ids) {
         Store store = new Store(c);

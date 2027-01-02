@@ -107,7 +107,7 @@ public final class MainActivity extends Activity {
         if (store.offered() || isFinishing() || !hasWindowFocus() || Widget.any(this) || !m.isRequestPinAppWidgetSupported()) return;
         try { if (new JSONObject(store.counts()).getInt("chapters") == 0) return; } catch (JSONException e) { return; }
         store.setOffered();
-        new AlertDialog.Builder(this).setTitle("Add the widget?").setMessage("See what's up next and today's reading on your Home screen.")
+        new AlertDialog.Builder(this).setTitle("Add the widget?").setMessage("See your progress and read on from your Home screen. For another size, touch and hold the Home screen, then tap Widgets.")
             .setPositiveButton("Add widget", (d, w) -> m.requestPinAppWidget(new ComponentName(this, Widget.class), null, null)).setNegativeButton("Not now", null).show();
     }
 

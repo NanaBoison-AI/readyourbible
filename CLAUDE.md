@@ -179,7 +179,7 @@ Plain JavaScript with no framework and no build step beyond embedding.
 - `ico(name)` draws an icon from `ICONS`, and `bar(part, whole)` draws a progress bar.
 - Home shows the books by section, all in one list, or as stories. The choice is kept on the phone, as `books` in `localStorage`.
 - `show(...)` replaces the screen. `draw()` is the router.
-- Routes: `#/` (Home), `#/book/<0-65>`, `#/story/<number>`, `#/read/<0-65>/<chapter from 1>`, `#/groups`, `#/groups/<id>`, `#/groups/new`, `#/join` (an opened invite, asks before joining) and `#/me`. `#/board` still opens the groups. Signed-out visitors always see `Join`.
+- Routes: `#/` (Home), `#/book/<0-65>`, `#/story/<number>`, `#/read/<0-65>/<chapter from 1>`, `#/groups`, `#/groups/<id>`, `#/groups/new`, `#/join` (an opened invite, asks before joining), `#/me`, `#/how` and `#/privacy`. `#/board` still opens the groups. Signed-out visitors always see `Join`, except on `#/how` and `#/privacy`.
 
 ### State and offline use
 
@@ -203,6 +203,8 @@ The owner likes the current look, so extend it rather than replace it.
 - The sign-in code must stay easy to find on the You page, with its copy button.
 
 **Wording:** plain, friendly and short. Sentence case. Buttons say what they do. Errors say what happened and what to do next. The app is always called "Read Your Bible".
+
+**Privacy policy:** `Privacy()` in `app.js` says exactly what the app saves, what others can see and which companies are involved. Any change to that needs a change there too, with a new date. Never let it claim something the app doesn't do. Keep `How()` in step with the button names.
 
 **Security headers:** the content security policy in `SAFE` allows no inline scripts and only the hosts listed there. A new font, image or API host has to be added, or the browser blocks it without an error on screen.
 

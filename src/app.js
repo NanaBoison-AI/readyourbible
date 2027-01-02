@@ -133,6 +133,7 @@ const field = (name, label, props) => [h("label", { htmlFor: name }, label), h("
 
 // Icons, drawn here so that nothing else has to load
 const ICONS = {
+  help: "M8.3 9a3.7 3.7 0 1 1 5.6 3.2c-1.3.8-1.9 1.5-1.9 2.8M12 19v.01", shield: "M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2.2 2.2L15 10",
   book: "M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5 .5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13", rank: "M5 20v-7M12 20V5M19 20v-10", you: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5",
   copy: "M9 9h10.5v11H9zM15 9V4H4.5v11H9", check: "M5 12.5l4.5 4.5L19 7.5", back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", share: "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8", save: "M12 4v11M8 11.5l4 4 4-4M5 20h14",
   widget: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", group: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.200 2.3 3.600 4.7", edit: "M5 19l1-4L16 5l3 3L9 18z", sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.400 1.400M17.3 17.3l1.400 1.400M5.3 18.7l1.400-1.400M17.3 6.7l1.400-1.400", moon: "M19.5 14A8 8 0 0 1 10 4.5a8 8 0 1 0 9.5 9.5z", plus: "M12 5v14M5 12h14", leave: "M14 4H5v16h9M10 12h10M16.500 8l4 4-4 4", plan: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", catch: "M4 6h9M4 12h6M4 18h5M13 16l3 3 5.5-7",
@@ -164,7 +165,8 @@ const Join = () => {
       form(async f => enter(await api("signin", { code: f.code.value })),
         field("code", "Your sign-in code", { autocapitalize: "characters", spellcheck: false, required: true }),
         h("p", { className: "soft small", style: "margin:8px 0 14px" }, "It's at the top of the You page on your other device."),
-        h("button", { className: "wide", type: "submit" }, "Sign in"))));
+        h("button", { className: "wide", type: "submit" }, "Sign in"))),
+    h("p", { className: "links" }, h("a", { href: "#/how" }, "How to"), h("a", { href: "#/privacy" }, "Privacy policy")));
 };
 
 // Signed in, and an invite link was opened: ask first, since joining shows your name to the group
@@ -203,7 +205,7 @@ const Home = () => {
   const fill = () => { const views = { parts: () => byPart(tiles), all: allBooks, stories: () => byPart(tales) }, on = Object.hasOwn(views, saved.get("books", "parts")) ? saved.get("books", "parts") : "parts";
     list.replaceChildren(...[views[on]()].flat()); view.querySelectorAll(".switch button").forEach(x => x.setAttribute("aria-pressed", x.value === on)); };
   show(
-    h("header", { className: "hello" }, h("h1", {}, "Read Your Bible"), h("span", { className: "chip" }, f.chip)),
+    h("header", { className: "hello home" }, h("h1", {}, "Read Your Bible"), h("a", { className: "round", href: "#/how", "aria-label": "How to use the app" }, ico("help")), h("span", { className: "chip" }, f.chip)),
     h("section", { className: "hero" },
       h("p", {}, f.next < 0 ? "You have read the whole Bible" : "Up next"), h("strong", {}, f.next < 0 ? "Finished" : refOf(f.next)),
       f.next >= 0 && h("a", { className: "button dark wide", href: linkOf(f.next) }, "Read now"),
@@ -289,6 +291,8 @@ const face = (name, color, cls = "") => h("span", { className: "face " + cls, c:
 const act = (label, run, cls = "") => h("button", { className: cls, onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await run(b); } catch (x) { toast(x.message); } b.disabled = false; } }, label);
 const fold = (icon, title, ...kids) => h("details", { className: "fold" }, h("summary", {}, ico(icon), h("span", { className: "grow" }, title), ico("next", 20)), h("div", { className: "in" }, kids));
 const tap = (icon, title, more, last, run) => h("button", { className: "tap", onclick: run }, ico(icon), h("span", { className: "grow" }, title, h("small", {}, more)), ico(last, 20));
+
+const row = (icon, title, href) => h("a", { className: "tap", href }, ico(icon), h("span", { className: "grow" }, title), ico("next", 20));
 
 // The groups you are in, one at a time. Each has its own rank board
 const switcher = on => groupsOf().length > 0 && h("nav", { className: "switcher", "aria-label": "Your groups" },
@@ -391,6 +395,7 @@ const Me = () => {
       offline,
       tap("widget", "Copy widget link", "For a Home screen widget. It shows your counts, so keep it private", "copy", () => copy(location.origin + "/w/" + me.widget, "Widget link copied"))),
     h("h2", { className: "label" }, "Account"),
+    h("section", { className: "glass list" }, row("help", "How to", "#/how"), row("shield", "Privacy policy", "#/privacy")),
     h("section", { className: "glass" }, h("p", { className: "soft" }, "Copy your sign-in code before you sign out. Deleting removes you from your groups, and your name and progress for good."),
       h("div", { className: "two" }, act("Sign out", async () => { if (queue.length) await send(); if (queue.length) throw new Error("Some chapters aren't saved online yet. Connect, then sign out."); if (confirm("Do you have your sign-in code? You need it to come back.")) { await api("signout", {}); forget(); } }),
         act("Delete account", async () => { if (confirm("Delete your name and all your progress? This can't be undone.")) { await api("leave", {}); forget(); } }, "danger"))));
@@ -412,18 +417,74 @@ const Plan = done => {
   return [h("label", { htmlFor: "length", style: "margin-top:0" }, "Plan length"), lengths, pace, h("label", { htmlFor: "month" }, "Starts in"), months];
 };
 
+// Two pages that anyone can open, signed in or not
+const backTo = () => h("div", { className: "top" }, h("a", { className: "round", href: homeOf === "me" ? "#/me" : "#/", "aria-label": "Back" }, ico("back")));
+const How = () => show(backTo(), h("h1", {}, "How to"),
+  h("ol", { className: "steps" }, [
+    ["Read", "Tap Read now. At the end of the chapter, tap Done. It is marked as read, and your progress is saved."],
+    ["Choose your plan", "On the Read tab, tap Change reading plan. Pick how long you want to take and when to start. The app works out how many chapters to read each day."],
+    ["Mark what you have read already", "On the You tab, tap Read some already? and pick the last chapter you read."],
+    ["Read with friends", "On the Groups tab, create a group and tap Invite friends. The rank board shows how far everyone is."],
+    ["Save your sign-in code", "Copy it from the You tab and keep it somewhere safe. You need it to sign in on another phone. A lost code can't be recovered."],
+  ].map(([title, text]) => h("li", { className: "glass" }, h("div", {}, h("h2", {}, title), h("p", { className: "soft" }, text))))),
+  !me && h("a", { className: "button main wide", href: "#/" }, "Get started"));
+
+// What the app really does with data. Change it, and its date, together with the code: a new field, host, cookie or anything that others can see
+const Privacy = () => { const ul = (...items) => h("ul", {}, items.map(x => h("li", {}, x))), b = x => h("b", {}, x), out = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text), sec = (title, ...kids) => [h("h2", {}, title), kids];
+  show(backTo(), h("h1", {}, "Privacy policy"), h("p", { className: "soft", style: "margin:6px 0 18px" }, "Last updated 2 January 2027"),
+    h("article", { className: "glass policy" },
+      h("p", {}, "This policy explains what Read Your Bible saves about you, why, who can see it, and how to delete it."),
+      sec("In short", ul("You only give a name. It doesn't have to be your real one.", "We don't ask for your email address, phone number, password, age or location.", "There are no ads, and we don't use analytics or tracking tools.", "We don't sell your information.", "You can delete your account and your reading at any time, in the app.")),
+      sec("What we save",
+        h("p", {}, "When you use the app, we save this in our database:"),
+        ul([b("Your name"), ", as you typed it."],
+          [b("Your reading"), ": which chapters are marked as read, the chapter you marked last, how many chapters you marked on each day, and when your progress last went up."],
+          [b("Your plan"), ": the month it starts in and its length. If you start again in another month, we keep the reading from the earlier one, so that you can switch back."],
+          [b("Your groups"), ": the groups you are in, when you joined, and the name and invite code of each group."],
+          [b("Your account"), ": when it was made, a random account number, your widget key, and a scrambled form (a hash) of your sign-in code. We don't save the code itself in the database."]),
+        h("p", {}, "What you read can say something about your beliefs. If you would rather not link it to your real name, use another name.")),
+      sec("How we use it", h("p", {}, "We use it to sign you in, save your progress, work out your daily goal, show what's up next, and run groups and their rank boards. We don't use it for advertising.")),
+      sec("What others can see",
+        ul([b("People in your groups"), " see your name, how many chapters and books you have read, your place on the rank board, and your plan if it differs from theirs. They don't see which chapters you have read or your daily counts."],
+          [b("Anyone with a group's invite"), " can see the group's name and how many people are in it. Anyone in the group can share the invite. If they join, they see its rank board."],
+          [b("Anyone with your widget link"), " can see your plan, your chapter and book counts, your next chapter, and your chapters a day for the last 7 days on which you marked any. It doesn't show your name and can't change anything. The link can't be replaced at the moment, so only share it with people you trust."],
+          [b("The people who run the app"), " can reach the database, to keep the app working and fix problems."]),
+        h("p", {}, "If you aren't in a group, no other reader can see your name or progress in the app.")),
+      sec("What stays on your device",
+        ul([b("One cookie"), " keeps you signed in. It holds your sign-in code, and lasts up to 400 days or until you sign out. We don't use any other cookies."],
+          [b("Browser storage"), " holds a copy of your account details and reading, any chapters still waiting to be sent, an invite you have opened, and your choices, such as the translation and text size. This is how the app works with no connection. It's cleared when you sign out or delete your account."],
+          [b("Saved files"), ", such as the app itself, fonts and the Bible books you have opened, load faster and work offline. They hold nothing about you, and stay after you sign out. You can remove them in your browser's settings."])),
+      sec("Other companies involved",
+        ul([b("Cloudflare"), " runs the app and its database. Like any web host, it handles technical details of each visit, such as your IP address and browser type. We don't save your IP address in our database. See ", out("https://www.cloudflare.com/privacypolicy/", "Cloudflare's privacy policy"), "."],
+          [b("Google Fonts"), " supplies the lettering. Your device loads it from Google, so Google receives your IP address and browser type. We don't send Google your name or your reading. See ", out("https://policies.google.com/privacy", "Google's privacy policy"), "."],
+          [b("jsDelivr"), " supplies the Bible text. Our server fetches it for you, so we don't send jsDelivr anything about you."]),
+        h("p", {}, "These companies work in several countries, so your information may be handled outside your own."),
+        h("p", {}, "If something goes wrong on our server, a technical error message may be recorded there to help us fix it.")),
+      sec("How long we keep it",
+        h("p", {}, "We keep your account and reading until you delete them. We don't delete accounts that are no longer used."),
+        h("p", {}, "When you delete your account, your name, reading, plan and group memberships are removed from our database right away. Cloudflare keeps a recovery history of the database, so a copy can remain there for up to 30 days."),
+        h("p", {}, "If you created a group and others are still in it, the group stays, with its name, and the member who joined first takes over. A group with nobody left in it is deleted.")),
+      sec("Your choices",
+        ul([b("Change your name"), " with the pencil on the You tab."], [b("Unmark a chapter"), " on its page."], [b("Leave a group"), " at the bottom of its page. Its members can then no longer see you there."], [b("Sign out"), " on the You tab. Your account stays."], [b("Delete your account"), " with Delete account on the You tab. This can't be undone."]),
+        h("p", {}, "If you lose your sign-in code and are signed out everywhere, we can't get you back in. We have no email address or phone number to check that an account is yours.")),
+      sec("Keeping it safe", h("p", {}, "The app uses an encrypted connection, and Cloudflare encrypts the database. Your sign-in code works like a password: anyone who has it can open your account, and it can't be changed at the moment. Keep it private. No online service can promise perfect security.")),
+      sec("Children", h("p", {}, "The app isn't aimed at children in particular, and we don't ask for anyone's age. A parent or guardian can delete a child's account on the You tab, on the device where the child is signed in.")),
+      sec("Changes to this policy", h("p", {}, "If the way we handle your information changes, we'll update this page and the date at the top.")),
+      sec("Questions", h("p", {}, "Read Your Bible is run by NanaBoison-AI. You can ask a question on ", out("https://github.com/NanaBoison-AI/readyourbible/issues", "our GitHub page"), ". You need a GitHub account, and everyone can see what you write there, so never include your sign-in code or widget link."))));
+};
+
 const go = hash => { if (location.hash === hash) draw(); else location.hash = hash; };
 let inStory = -1; // the story that the reader came from, so that a chapter leads back to it
-let was = "", homeAt = 0; // the page before, and how far down Home was, so that the way back from a book leads to the same place
+let was = "", homeAt = 0, homeOf = ""; // the page before, and how far down Home or You was, so that the way back from a book or a guide leads to the same place
 const draw = (top = true) => {
-  const [, page = "", a, c] = location.hash.split("/"), inner = p => p === "book" || p === "story", back = inner(was) && !page;
+  const [, page = "", a, c] = location.hash.split("/"), inner = p => ["book", "story", "how", "privacy"].includes(p), back = inner(was) && page === homeOf;
   if (page !== "read") inStory = page === "story" ? +a : -1;
-  if (top) { if (!was && inner(page)) homeAt = scrollY; was = page; planOpen = false; }
+  if (top) { if ((!was || was === "me") && inner(page)) { homeAt = scrollY; homeOf = was; } was = page; planOpen = false; }
   $("#tabs").hidden = !me || page === "read";
   if (page !== "read") paper(false);
-  const tab = ["groups", "board", "join"].includes(page) ? "#/groups" : page === "me" ? "#/me" : "#/";
+  const tab = ["groups", "board", "join"].includes(page) ? "#/groups" : page === "me" || ["how", "privacy"].includes(page) && homeOf === "me" ? "#/me" : "#/";
   document.querySelectorAll("#tabs a").forEach(x => (x.getAttribute("href") === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
-  if (!me) Join(); else if (page === "read") Chapter(+a, +c); else if (page === "book") Book(+a); else if (page === "story") Story(+a); else if (page === "join") Invited(); else if (page === "groups" || page === "board") Groups(a); else if (page === "me") Me(); else Home();
+  if (page === "how") How(); else if (page === "privacy") Privacy(); else if (!me) Join(); else if (page === "read") Chapter(+a, +c); else if (page === "book") Book(+a); else if (page === "story") Story(+a); else if (page === "join") Invited(); else if (page === "groups" || page === "board") Groups(a); else if (page === "me") Me(); else Home();
   if (top) { scrollTo(0, back ? homeAt : 0); view.focus({ preventScroll: true }); }
 };
 addEventListener("hashchange", () => draw());

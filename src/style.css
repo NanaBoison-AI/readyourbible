@@ -72,6 +72,7 @@ details.glass.fold form { margin-top: 10px; }
 /* Read */
 .hello { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 4px 2px 18px; }
 .hello h1 { font-size: 26px; }
+.hello.home { display: grid; grid-template-columns: 1fr auto; } .hello.home .chip { grid-column: 1 / -1; justify-self: start; }
 .hero { background: var(--sun); color: var(--on-sun); border-radius: 28px; padding: 22px 20px 20px; --c: #121214; --track: rgba(18, 18, 20, .2); }
 .hero > p:first-child { font-weight: 600; margin: 0 0 2px; }
 .hero strong { display: block; font-size: clamp(38px, 12.5vw, 56px); line-height: 1; font-weight: 700; letter-spacing: -.035em; margin: 0 0 20px; text-wrap: balance; }
@@ -154,6 +155,14 @@ html.paper .stick { background: rgba(255, 255, 255, .8); }
 .in h3 { font-size: 17px; font-weight: 600; margin: 20px 0 0; }
 .small-hero strong { overflow-wrap: anywhere; }
 .small-hero + .wide { margin-top: 0; }
+
+/* How to, and the privacy policy */
+.steps { list-style: none; counter-reset: step; padding: 0; margin: 18px 0; display: grid; gap: 12px; }
+.steps li { counter-increment: step; display: flex; gap: 14px; margin: 0 !important; } .steps h2 { margin-bottom: 4px; } .steps p { margin: 0; }
+.steps li::before { content: counter(step); flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--sun); color: var(--on-sun); font-weight: 700; }
+.policy h2 { margin: 28px 0 8px; } .policy ul { padding-left: 20px; margin: 0 0 12px; } .policy li { margin: 0 0 8px; } .policy li::marker { color: var(--sun); } .policy b { font-weight: 600; } .policy > :last-child { margin-bottom: 0; }
+.links { display: flex; justify-content: center; gap: 24px; margin: 16px 0 0; } .links a { min-height: 44px; display: inline-flex; align-items: center; text-underline-offset: 3px; }
+a.tap { text-decoration: none; } .list + .glass { margin-top: 12px; }
 
 /* You */
 .profile { display: flex; align-items: center; gap: 14px; margin: 4px 2px 18px; }

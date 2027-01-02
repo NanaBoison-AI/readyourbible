@@ -87,6 +87,8 @@ Each person has their own plan, in `users`. The owner chose this over a shared p
 - `month`: the month it starts in, such as `2027-01`. It is also the key of the progress rows.
 - `length`: 1, 3, 6 or 12 months. Missing means 1.
 
+It can be changed on the Up next card on Home and on the You page. Both use `Plan()` in `app.js`.
+
 Changing `length` keeps all progress, since the key stays the same. Changing `month` moves that person to a different row, starting from 0. The old row stays and comes back if the month is switched back.
 
 Someone who signs up with an invite starts on the plan of whoever runs that group. Rank boards count each person by their own plan, and show the plan of anyone whose plan differs from yours.

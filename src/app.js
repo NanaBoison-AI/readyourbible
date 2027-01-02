@@ -188,7 +188,8 @@ const Home = () => {
   const sum = (name, n, all, color) => h("div", { className: "glass sum", c: color }, h("h2", {}, name),
     h("p", {}, h("b", {}, n.toLocaleString("en")), h("span", {}, share(n, all) + "% read")), bar(n, all),
     h("p", { className: "left" }, h("b", {}, (all - n).toLocaleString("en")), h("span", {}, 100 - share(n, all) + "% left")));
-  const list = h("div");
+  const list = h("div"), plan = h("div", { className: "plan" }, Plan(id => { draw(false); $("#" + id)?.focus({ preventScroll: true }); }));
+  plan.hidden = !planOpen;
   const byPart = inside => PARTS.map(([name, a, z, color]) => { const books = BOOKS.slice(a, z), size = books.reduce((s, b) => s + b.size, 0), r = books.reduce((s, b) => s + readIn(b), 0);
     return h("details", { className: "glass fold part", c: color, open: openPart ? openPart === name : here && here.i >= a && here.i < z, ontoggle: e => { if (e.target.open) { document.querySelectorAll(".part[open]").forEach(x => { if (x !== e.target) x.open = false; }); } } },
       h("summary", { onclick: e => { openPart = e.currentTarget.parentNode.open ? "" : name; } }, h("span", { className: "grow" }, h("span", { className: "line" }, h("b", {}, name), h("span", { className: "soft num" }, share(r, size) + "%")), bar(r, size)), ico("next", 20)),
@@ -207,13 +208,14 @@ const Home = () => {
       h("p", {}, f.next < 0 ? "You have read the whole Bible" : "Up next"), h("strong", {}, f.next < 0 ? "Finished" : refOf(f.next)),
       f.next >= 0 && h("a", { className: "button dark wide", href: linkOf(f.next) }, "Read now"),
       f.next >= 0 && h("div", { className: "today" }, h("span", {}, f.pace), f.goal ? bar(Math.min(f.t, f.goal), f.goal) : null),
+      h("button", { className: "line wide", "aria-expanded": String(planOpen), onclick: e => { planOpen = !planOpen; e.currentTarget.setAttribute("aria-expanded", planOpen); plan.hidden = !planOpen; } }, "Change reading plan", ico("next", 20)), plan,
       f.skipped < f.next && f.skipped >= 0 && h("a", { className: "skipped", href: linkOf(f.skipped) }, "Go back to " + refOf(f.skipped))),
     h("section", { className: "sums" }, sum("Chapters", f.n, ALL, "#f4ce23"), sum("Books", f.books, 66, "#a5ddfe")),
     h("div", { className: "switch", role: "group", "aria-label": "Show the books" }, [["parts", "By section"], ["all", "All books"], ["stories", "Stories"]].map(([v, name]) => h("button", { value: v, onclick: () => { saved.set("books", v); fill(); } }, name))),
     list);
   fill();
 };
-let openPart = "";
+let openPart = "", planOpen = false;
 
 const Book = i => {
   const b = BOOKS[i]; if (!b) return go("#/");
@@ -380,7 +382,7 @@ const Me = () => {
   show(head, nameForm, codeCard,
     h("h2", { className: "label" }, "Reading"),
     h("section", { className: "glass list" },
-      fold("plan", "Your plan: " + planName(), Plan()),
+      fold("plan", "Your plan: " + planName(), Plan((id, e) => { e.closest("details").querySelector("summary .grow").textContent = "Your plan: " + planName(); })),
       fold("catch", "Read some already?", h("p", { className: "soft" }, "Mark everything from Genesis 1 up to and including this chapter."),
         h("div", { className: "two" }, h("div", { style: "flex:2" }, h("label", { htmlFor: "book" }, "Book"), pick), h("div", { style: "flex:1" }, h("label", { htmlFor: "chapter" }, "Chapter"), chap)),
         h("button", { className: "main wide", style: "margin-top:14px", onclick: () => {
@@ -394,12 +396,12 @@ const Me = () => {
         act("Delete account", async () => { if (confirm("Delete your name and all your progress? This can't be undone.")) { await api("leave", {}); forget(); } }, "danger"))));
 };
 
-// Each person's own plan. It counts the same in every group
-const Plan = () => {
+// Each person's own plan. It counts the same in every group. It can be changed on Home and on the You page, and done() shows the change there
+const Plan = done => {
   const now = today().slice(0, 7), list = new Set([me.month]);
   for (let k = 0; k < 13; k++) list.add(addMonths(now, k));
-  const change = async (e, body, was, said) => { const title = e.target.closest("details").querySelector("summary .grow");
-    try { await send(); update(await api("plan", body)); say(); title.textContent = "Your plan: " + planName(); toast(said); } catch (x) { e.target.value = was; toast(x.message); } };
+  const change = async (e, body, was, said) => {
+    try { await send(); update(await api("plan", body)); say(); toast(said); if (e.target.isConnected) done(e.target.id, e.target); } catch (x) { e.target.value = was; toast(x.message); } };
   const months = h("select", { id: "month", onchange: e => { const v = e.target.value;
     if (!confirm("Start in " + monthName(v, true) + "? You start again from 0 there, in your groups too. Your reading so far is kept, and comes back if you switch back.")) { e.target.value = me.month; return; }
     change(e, { month: v }, me.month, "Your plan now starts in " + monthName(v)); } }, [...list].sort().map(m => h("option", { value: m, selected: m === me.month }, monthName(m, true))));
@@ -416,7 +418,7 @@ let was = "", homeAt = 0; // the page before, and how far down Home was, so that
 const draw = (top = true) => {
   const [, page = "", a, c] = location.hash.split("/"), inner = p => p === "book" || p === "story", back = inner(was) && !page;
   if (page !== "read") inStory = page === "story" ? +a : -1;
-  if (top) { if (!was && inner(page)) homeAt = scrollY; was = page; }
+  if (top) { if (!was && inner(page)) homeAt = scrollY; was = page; planOpen = false; }
   $("#tabs").hidden = !me || page === "read";
   if (page !== "read") paper(false);
   const tab = ["groups", "board", "join"].includes(page) ? "#/groups" : page === "me" ? "#/me" : "#/";
